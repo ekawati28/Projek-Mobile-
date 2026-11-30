@@ -1,5 +1,4 @@
 
-import 'package:campusreport/views/petugas/dashboard_petugas.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -29,9 +28,12 @@ Future<void> main() async {
       );
     }
 
-    if (data.event == AuthChangeEvent.initialSession &&
-        data.session != null) {
-      debugPrint('INITIAL SESSION ADA');
+    if (data.event == AuthChangeEvent.initialSession) {
+      debugPrint(
+        data.session != null
+            ? 'INITIAL SESSION ADA'
+            : 'BELUM ADA SESSION',
+      );
     }
   });
 
@@ -54,7 +56,7 @@ class CampusReportApp extends StatelessWidget {
           seedColor: const Color(0xFF2563EB),
         ),
       ),
-      home: const DashboardPetugasPage(),
+      home: const SplashPage(),
     );
   }
 }

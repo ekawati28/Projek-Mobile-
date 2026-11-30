@@ -62,13 +62,25 @@ class AdminLaporanService {
       );
     }
 
-    // Pastikan status belum berubah oleh proses lain.
+    final Map<String, dynamic> perubahan = {
+      'status': statusBaru,
+    };
+
+    // Catat waktu ketika laporan pertama kali diverifikasi.
+    if (statusBaru == 'Diverifikasi') {
+      perubahan['lpr_waktu_diverifikasi'] =
+          DateTime.now().toUtc().toIso8601String();
+    }
+
     final hasil = await supabase
         .from('laporan')
-        .update({'status': statusBaru})
+        .update(perubahan)
         .eq('id_laporan', idLaporan)
         .eq('status', statusLama)
-        .select('id_laporan, status, lpr_waktu_diperbarui')
+        .select(
+          'id_laporan, status, lpr_waktu_diperbarui, '
+          'lpr_waktu_diverifikasi',
+        )
         .maybeSingle();
 
     if (hasil == null) {
@@ -89,13 +101,35 @@ class AdminLaporanService {
         .from('laporan')
         .select(
           'id_laporan, id_pengguna, id_kategori, judul, lokasi, '
-          'lpr_deskripsi, status, lpr_waktu_dibuat',
+          'lpr_deskripsi, status, lpr_waktu_dibuat, '
+          'lpr_waktu_diverifikasi',
         )
         .order('lpr_waktu_dibuat', ascending: false);
 
     if (laporan.isEmpty) {
       return [];
     }
+
+    // Mengambil nama kategori berdasarkan ID kategori laporan.
+    final idKategori = laporan
+        .map((item) => item['id_kategori'])
+        .where((id) => id != null)
+        .toSet()
+        .toList();
+
+    final kategori = idKategori.isEmpty
+        ? []
+        : await supabase
+            .from('kategori')
+            .select('id_kategori, nama_kategori')
+            .inFilter('id_kategori', idKategori);
+
+    // Mapping ID kategori dengan nama kategori.
+    final Map<dynamic, String> dataKategori = {
+      for (final item in kategori)
+        item['id_kategori']: 
+            item['nama_kategori']?.toString() ?? '-',
+    };
 
     // 2. Mengambil ID mahasiswa yang membuat laporan.
     final idPengguna = laporan
@@ -118,7 +152,7 @@ class AdminLaporanService {
     // 5. Menggabungkan data laporan dan data mahasiswa.
     return laporan.map((item) {
       final waktu =
-          item['lpr_waktu_dibuat']?.toString() ?? '';
+          item['lpr_waktu_dibuat']?.toString() ?? '' ;
 
       final profil = dataPengguna[item['id_pengguna']];
 
@@ -150,8 +184,11 @@ class AdminLaporanService {
         'email': emailPengguna,
 
         // Informasi laporan.
+        // Informasi laporan.
         'status': item['status'] ?? 'Diajukan',
-        'kategori': item['id_kategori']?.toString() ?? '-',
+        'lpr_waktu_diverifikasi':
+            item['lpr_waktu_diverifikasi'],
+        'kategori': dataKategori[item['id_kategori']] ?? '-',
         'lokasi': item['lokasi']?.toString() ?? '-',
         'deskripsi': deskripsi,
 
@@ -169,14 +206,16 @@ class AdminLaporanService {
     await _pastikanAdmin();
 
     final data = await supabase
-        .from('foto')
-        .select('id_foto, id_laporan, path_foto')
-        .eq('id_laporan', idLaporan)
-        .order('ft_waktu_dibuat', ascending: true);
+          .from('foto')
+          .select(
+            'id_foto, id_laporan, path_foto, jenis_foto',
+          )
+          .eq('id_laporan', idLaporan)
+          .order('ft_waktu_dibuat', ascending: true);
 
-    if (data.isEmpty) {
-      return [];
-    }
+          if (data.isEmpty) {
+            return [];
+          }
 
     final List<Map<String, dynamic>> hasil = [];
 
@@ -198,6 +237,7 @@ class AdminLaporanService {
       hasil.add({
         'id_foto': item['id_foto'],
         'path_foto': path,
+        'jenis_foto': item['jenis_foto']?.toString() ?? 'sebelum',
         'url_foto': signedUrl,
       });
     }
@@ -253,5 +293,24 @@ class AdminLaporanService {
     }).toList();
   }
 
+    // Mengambil catatan penyelesaian teknis dari Petugas.
+    Future<Map<String, dynamic>?> getCatatanPenanganan(
+      int idLaporan,
+    ) async {
+      await _pastikanAdmin();
 
+      final data = await supabase
+          .from('laporan')
+          .select(
+            'lpr_catatan_penanganan, lpr_waktu_selesai',
+          )
+          .eq('id_laporan', idLaporan)
+          .maybeSingle();
+
+      if (data == null) {
+        return null;
+      }
+
+      return Map<String, dynamic>.from(data);
+    }
 }

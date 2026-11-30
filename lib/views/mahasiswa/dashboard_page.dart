@@ -526,6 +526,8 @@ class _DashboardPageState extends State<DashboardPage> {
                         statusBg: statusBg,
                         statusColor: statusColor,
                         isBordered: false,
+
+                        catatanPenanganan: laporan.catatanPenanganan,
                       ),
                     ),
                     );
@@ -611,6 +613,8 @@ class LaporanCard extends StatelessWidget {
   final Color statusColor;
   final bool isBordered;
 
+  final String? catatanPenanganan;
+
   const LaporanCard({
     Key? key,
     required this.icon,
@@ -625,8 +629,9 @@ class LaporanCard extends StatelessWidget {
     required this.statusBg,
     required this.statusColor,
     required this.isBordered,
+    this.catatanPenanganan,
   }) : super(key: key);
-
+    
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -635,7 +640,9 @@ class LaporanCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isBordered ? const Color(0xFF93C5FD) : Colors.grey.shade200,
+          color: isBordered
+              ? const Color(0xFF93C5FD)
+              : Colors.grey.shade200,
           width: isBordered ? 1.5 : 1,
         ),
         boxShadow: [
@@ -646,8 +653,14 @@ class LaporanCard extends StatelessWidget {
           ),
         ],
       ),
+
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+
+          // =====================================
+          // 1. IKON, JUDUL, STATUS, DAN ID LAPORAN
+          // =====================================
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -657,15 +670,22 @@ class LaporanCard extends StatelessWidget {
                   color: iconBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: iconColor, size: 22),
+                child: Icon(
+                  icon,
+                  color: iconColor,
+                  size: 22,
+                ),
               ),
+
               const SizedBox(width: 12),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment:
+                          MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
                           child: Text(
@@ -679,7 +699,9 @@ class LaporanCard extends StatelessWidget {
                             ),
                           ),
                         ),
+
                         const SizedBox(width: 8),
+
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -700,7 +722,9 @@ class LaporanCard extends StatelessWidget {
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 2),
+
                     Text(
                       code,
                       style: TextStyle(
@@ -714,31 +738,63 @@ class LaporanCard extends StatelessWidget {
               ),
             ],
           ),
+
+          // =====================================
+          // 2. GARIS PEMISAH
+          // =====================================
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, color: Color(0xFFF3F4F6)),
+            child: Divider(
+              height: 1,
+              color: Color(0xFFF3F4F6),
+            ),
           ),
+
+          // =====================================
+          // 3. LOKASI DAN TANGGAL
+          // =====================================
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.location_on_outlined, size: 15, color: locationColor),
-                  const SizedBox(width: 4),
-                  Text(
-                    location,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade600,
-                      fontWeight: FontWeight.w500,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 15,
+                      color: locationColor,
                     ),
-                  ),
-                ],
+
+                    const SizedBox(width: 4),
+
+                    Expanded(
+                      child: Text(
+                        location,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+
+              const SizedBox(width: 8),
+
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.access_time_rounded, size: 15, color: Colors.grey.shade400),
+                  Icon(
+                    Icons.access_time_rounded,
+                    size: 15,
+                    color: Colors.grey.shade400,
+                  ),
+
                   const SizedBox(width: 4),
+
                   Text(
                     date,
                     style: TextStyle(

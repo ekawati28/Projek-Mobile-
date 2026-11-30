@@ -5,8 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth/login_page.dart';
 import 'mahasiswa/dashboard_page.dart';
 import 'admin/dashboard_admin.dart';
-import 'admin/petugas_page.dart';
 import '../services/role_service.dart';
+import 'petugas/dashboard_petugas.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -83,7 +83,7 @@ class _SplashPageState extends State<SplashPage>
           break;
 
         case 'petugas':
-          halamanTujuan = PetugasPage();
+          halamanTujuan = const DashboardPetugasPage();
           break;
 
         default:

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../services/admin/admin_laporan_service.dart';
 import '../../services/admin/admin_petugas_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DetailLaporanAdminPage extends StatefulWidget {
   final Map<String, dynamic> laporan;
@@ -16,8 +17,7 @@ class DetailLaporanAdminPage extends StatefulWidget {
       _DetailLaporanAdminPageState();
 }
 
-class _DetailLaporanAdminPageState
-    extends State<DetailLaporanAdminPage> {
+class _DetailLaporanAdminPageState extends State<DetailLaporanAdminPage> {
   final AdminLaporanService _service = AdminLaporanService();
 
   final AdminPetugasService _petugasService = AdminPetugasService();
@@ -32,10 +32,15 @@ class _DetailLaporanAdminPageState
   bool _isLoading = false;
   bool _statusBerubah = false;
 
+  String _kategoriTampilan = '-';
+
   List<Map<String, dynamic>> _daftarFoto = [];
 
   bool _isLoadingFoto = true;
   String? _errorFoto;
+
+  Map<String, dynamic>? _dataCatatan;
+  bool _isLoadingCatatan = true;
 
   @override
   void initState() {
@@ -43,8 +48,45 @@ class _DetailLaporanAdminPageState
 
     _status = widget.laporan['status']?.toString() ?? 'Diajukan';
 
+    _kategoriTampilan =
+        widget.laporan['kategori']?.toString() ?? '-';
+
     _muatFoto();
     _muatPetugasDitugaskan();
+    _muatNamaKategori();
+    _muatCatatanPenanganan();
+  }
+
+  Future<void> _muatNamaKategori() async {
+    try {
+      final kategori = widget.laporan['kategori']?.toString();
+
+      if (kategori == null ||
+          kategori.isEmpty ||
+          kategori == '-') {
+        return;
+      }
+
+      // Jika sudah berupa nama kategori, tidak perlu query.
+      final idKategori = int.tryParse(kategori);
+
+      if (idKategori == null) return;
+
+      final hasil = await Supabase.instance.client
+          .from('kategori')
+          .select('nama_kategori')
+          .eq('id_kategori', idKategori)
+          .maybeSingle();
+
+      if (!mounted) return;
+
+      setState(() {
+        _kategoriTampilan =
+            hasil?['nama_kategori']?.toString() ?? '-';
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat nama kategori: $e');
+    }
   }
 
   // Memuat petugas yang sudah ditugaskan.
@@ -332,6 +374,32 @@ class _DetailLaporanAdminPageState
     }
   }
 
+  // Memuat catatan penyelesaian teknis Petugas.
+  Future<void> _muatCatatanPenanganan() async {
+    try {
+      final idLaporan =
+          int.parse(widget.laporan['id_laporan'].toString());
+
+      final hasil =
+          await _service.getCatatanPenanganan(idLaporan);
+
+      if (!mounted) return;
+
+      setState(() {
+        _dataCatatan = hasil;
+        _isLoadingCatatan = false;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat catatan teknis: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingCatatan = false;
+      });
+    }
+  }
+
   // ==========================================
   // MENGUBAH STATUS LAPORAN
   // ==========================================
@@ -497,7 +565,7 @@ class _DetailLaporanAdminPageState
 
     // Informasi laporan.
     final lokasi = _ambilTeks(['lokasi']);
-    final kategori = _ambilTeks(['kategori']);
+    final kategori = _kategoriTampilan;
     final tanggal = _ambilTeks(['tanggal']);
 
     final deskripsi = _ambilTeks([
@@ -751,18 +819,6 @@ class _DetailLaporanAdminPageState
                   const SizedBox(height: 18),
 
                   // FOTO BUKTI LAPORAN
-
-                  const Text(
-                    'Foto Bukti Lampiran:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF334155),
-                    ),
-                  ),
-
-                  const SizedBox(height: 9),
-
                   if (_isLoadingFoto)
                     const Center(
                       child: Padding(
@@ -812,65 +868,92 @@ class _DetailLaporanAdminPageState
                         ),
                       ),
                     )
+                  
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: _daftarFoto.map((foto) {
+                          final jenisFoto =
+                              foto['jenis_foto']?.toString().toLowerCase();
 
-                  else
-                    Column(
-                      children: _daftarFoto.map((foto) {
-                        return Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: 12,
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(15),
-                            child: Image.network(
-                              foto['url_foto'].toString(),
-                              width: double.infinity,
-                              fit: BoxFit.contain,
-                              loadingBuilder: (
-                                context,
-                                child,
-                                loadingProgress,
-                              ) {
-                                if (loadingProgress == null) {
-                                  return child;
-                                }
+                          final labelFoto = jenisFoto == 'sesudah'
+                              ? 'FOTO SETELAH PERBAIKAN'
+                              : 'FOTO SEBELUM PERBAIKAN';
 
-                                return Container(
-                                  height: 180,
-                                  color: const Color(0xFFE2E8F0),
-                                  child: const Center(
-                                    child: CircularProgressIndicator(
-                                      color: Color(0xFF2563EB),
-                                    ),
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  labelFoto,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF334155),
                                   ),
-                                );
-                              },
-                              errorBuilder: (
-                                context,
-                                error,
-                                stackTrace,
-                              ) {
-                                return Container(
-                                  height: 140,
-                                  color: const Color(0xFFFEE2E2),
-                                  child: const Center(
-                                    child: Text(
-                                      'Foto gagal ditampilkan.',
-                                      style: TextStyle(
-                                        color: Colors.red,
-                                        fontSize: 12,
-                                      ),
-                                    ),
+                                ),
+
+                                const SizedBox(height: 8),
+
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(15),
+                                  child: Image.network(
+                                    foto['url_foto'].toString(),
+                                    width: double.infinity,
+                                    fit: BoxFit.contain,
+                                    loadingBuilder: (
+                                      context,
+                                      child,
+                                      loadingProgress,
+                                    ) {
+                                      if (loadingProgress == null) {
+                                        return child;
+                                      }
+
+                                      return Container(
+                                        height: 180,
+                                        color: const Color(0xFFE2E8F0),
+                                        child: const Center(
+                                          child: CircularProgressIndicator(
+                                            color: Color(0xFF2563EB),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    errorBuilder: (
+                                      context,
+                                      error,
+                                      stackTrace,
+                                    ) {
+                                      return Container(
+                                        height: 140,
+                                        color: const Color(0xFFFEE2E2),
+                                        child: const Center(
+                                          child: Text(
+                                            'Foto gagal ditampilkan.',
+                                            style: TextStyle(
+                                              color: Colors.red,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                );
-                              },
+                                ),
+                              ],
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
+                          );
+                        }).toList(),
+                      ),
 
                   const SizedBox(height: 15),
+                  
+                  // CATATAN PENYELESAIAN TEKNIS
+                  _bagianCatatanPenanganan(),
+
+                  const SizedBox(height: 18),
 
                   // STATUS DAN PETUGAS PENANGGUNG JAWAB
 
@@ -1134,6 +1217,97 @@ class _DetailLaporanAdminPageState
         ),
       ),
       child: child,
+    );
+  }
+
+  // Tampilan catatan penyelesaian teknis.
+  Widget _bagianCatatanPenanganan() {
+    final catatan =
+        _dataCatatan?['lpr_catatan_penanganan']
+            ?.toString()
+            .trim() ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'CATATAN PENYELESAIAN TEKNIS',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF334155),
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        if (_isLoadingCatatan)
+          const Center(
+            child: CircularProgressIndicator(),
+          )
+
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: const Color(0xFFBBF7D0),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.build_circle_outlined,
+                      color: Color(0xFF16A34A),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 7),
+                    const Text(
+                      'Hasil Pekerjaan Petugas',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF166534),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                Text(
+                  catatan.isEmpty
+                      ? 'Petugas tidak menambahkan catatan teknis.'
+                      : catatan,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.6,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+
+                if (_dataCatatan?['lpr_waktu_selesai'] != null) ...[
+                  const Divider(height: 22),
+
+                  Text(
+                    'Waktu penyelesaian: '
+                    '${_dataCatatan!['lpr_waktu_selesai']}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 

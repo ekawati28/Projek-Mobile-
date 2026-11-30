@@ -149,4 +149,23 @@ class LaporanService {
     return penugasan;
   } 
 
+  // Mengambil catatan penyelesaian teknis dari Petugas.
+  Future<Map<String, dynamic>?> getCatatanPenanganan(
+    int idLaporan,
+  ) async {
+    final data = await supabase
+        .from('laporan')
+        .select(
+          'lpr_catatan_penanganan, lpr_waktu_selesai',
+        )
+        .eq('id_laporan', idLaporan)
+        .maybeSingle();
+
+    if (data == null) {
+      return null;
+    }
+
+    return Map<String, dynamic>.from(data);
+  }
+
 }

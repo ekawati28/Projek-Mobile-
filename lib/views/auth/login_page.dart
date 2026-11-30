@@ -8,7 +8,7 @@ import '../../widgets/custom_dialog.dart';
 import '../mahasiswa/dashboard_page.dart';
 import '../../services/role_service.dart';
 import '../admin/dashboard_admin.dart';
-import '../admin/petugas_page.dart';
+import '../petugas/dashboard_petugas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 
@@ -86,7 +86,7 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
 
       Widget halamanTujuan;
-
+      
       switch (role) {
         case 'admin':
           halamanTujuan = const DashboardAdminScreen();
@@ -97,7 +97,7 @@ class _LoginPageState extends State<LoginPage> {
           break;
 
         case 'petugas':
-          halamanTujuan = const PetugasPage();
+          halamanTujuan = const DashboardPetugasPage();
           break;
 
         default:

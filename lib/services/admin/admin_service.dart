@@ -1,5 +1,5 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
 
 class AdminService {
   final SupabaseClient supabase = Supabase.instance.client;
@@ -19,15 +19,26 @@ class AdminService {
       throw Exception('Admin belum login.');
     }
 
+    debugPrint('========== CEK ADMIN ==========');
+    debugPrint('AUTH ID: ${user.id}');
+    debugPrint('EMAIL: ${user.email}');
+
     final pengguna = await supabase
         .from('pengguna')
-        .select('role')
+        .select('id_pengguna, auth_id, nama_pengguna, email, role')
         .eq('auth_id', user.id)
         .maybeSingle();
 
+    debugPrint('DATA PENGGUNA: $pengguna');
+
     if (pengguna == null || pengguna['role'] != 'admin') {
-      throw Exception('Akses ditolak. Khusus Admin.');
+      throw Exception(
+        'Akses ditolak. Role ditemukan: ${pengguna?['role'] ?? 'Tidak ditemukan'}',
+      );
     }
+
+    debugPrint('AKSES ADMIN BERHASIL');
+    debugPrint('==============================');
   }
   
   // Mengambil statistik laporan berdasarkan tahun berjalan.

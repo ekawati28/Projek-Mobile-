@@ -1,4 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../widgets/bottom_navbar_petugas.dart';
+import '../../services/petugas/dashboard_petugas_service.dart';
+import 'tugas_petugas.dart';
+import 'detail_tugas_petugas.dart';
+import 'profil_petugas_page.dart';
+import 'riwayat_petugas_page.dart';
+import 'notifikasi_petugas.dart';
+import '../../services/petugas/notifikasi_service.dart';
 
 class DashboardPetugasPage extends StatefulWidget {
   const DashboardPetugasPage({super.key});
@@ -8,14 +16,21 @@ class DashboardPetugasPage extends StatefulWidget {
 }
 
 class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
-  // Data contoh, nanti ganti dengan data dari Supabase
-  final String nama = 'Budi';
-  final String jabatan = 'Teknisi Fasilitas & Pendingin (HVAC)';
-  final int jumlahNotifikasi = 2;
-  final int tugasBaru = 0;
-  final int tugasDiproses = 0;
-  final int tugasSelesai = 41;
-  final List<dynamic> daftarTugas = [];
+  final DashboardPetugasService _service = DashboardPetugasService();
+  final NotifikasiService _notifikasiService = NotifikasiService();
+
+  String nama = 'Memuat...';
+  String jabatan = 'Memuat...';
+
+  int jumlahNotifikasi = 0;
+  int tugasBaru = 0;
+  int tugasDiproses = 0;
+  int tugasSelesai = 0;
+
+  List<Map<String, dynamic>> daftarTugas = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
 
   int _selectedIndex = 0;
 
@@ -24,10 +39,224 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
   static const Color _teksAbu = Color(0xFF64748B);
 
   @override
+  void initState() {
+    super.initState();
+    _muatDashboard();
+  }
+
+  Future<void> _muatDashboard() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      // 1. Mengambil data dashboard petugas.
+      final data = await _service.getDashboardPetugas();
+
+      // 2. Mengambil jumlah notifikasi yang belum dibaca.
+      int jumlahNotif = 0;
+
+      try {
+        jumlahNotif =
+            await _notifikasiService.getJumlahBelumDibaca();
+      } catch (e) {
+        debugPrint('Gagal mengambil jumlah notifikasi: $e');
+      }
+
+      if (!mounted) return;
+
+      // 3. Memasukkan seluruh data ke dashboard.
+      setState(() {
+        nama = data['nama']?.toString() ?? 'Petugas';
+        jabatan = data['jabatan']?.toString() ?? 'Belum diisi';
+
+        tugasBaru = data['tugas_baru'] ?? 0;
+        tugasDiproses = data['tugas_diproses'] ?? 0;
+        tugasSelesai = data['tugas_selesai'] ?? 0;
+
+        jumlahNotifikasi = jumlahNotif;
+
+        daftarTugas = List<Map<String, dynamic>>.from(
+          data['daftar_tugas'] ?? [],
+        );
+
+        _isLoading = false;
+      });
+
+      debugPrint('Jumlah notifikasi belum dibaca: $jumlahNotifikasi');
+
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+
+      debugPrint('Gagal memuat dashboard petugas: $e');
+    }
+  }
+
+  Future<void> _bukaSemuaTugas() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const TugasPetugas(),
+      ),
+    );
+
+    if (!mounted) return;
+    await _muatDashboard();
+  }
+
+  Future<void> _bukaProfil() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ProfilPetugasPage(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    await _muatDashboard();
+  }
+
+  Future<void> _bukaNotifikasi() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const NotifikasiPetugas(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    await _muatDashboard();
+  }
+
+  Future<void> _bukaDetailTugas(
+    Map<String, dynamic> tugas,
+  ) async {
+    final detailTugas = <String, dynamic>{
+      ...tugas,
+      'id': '#CR-${tugas['id_laporan']}',
+      'judul': tugas['judul'] ?? 'Tanpa judul',
+      'deskripsi': tugas['lpr_deskripsi'] ?? '-',
+      'kategori': tugas['kategori'] ?? '-',
+      'petugas': nama,
+      'prioritas': tugas['prioritas'] ?? 'Normal',
+      'tanggal': _formatTanggal(
+        tugas['lpr_waktu_dibuat'],
+      ),
+    };
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailTugasPetugas(
+          tugas: detailTugas,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+    await _muatDashboard();
+  }
+
+  String _formatTanggal(dynamic waktu) {
+    if (waktu == null) return '-';
+
+    final tanggal = DateTime.tryParse(waktu.toString());
+    if (tanggal == null) return '-';
+
+    const bulan = [
+      'Jan', 'Feb', 'Mar', 'Apr',
+      'Mei', 'Jun', 'Jul', 'Agu',
+      'Sep', 'Okt', 'Nov', 'Des',
+    ];
+
+    return '${tanggal.day} ${bulan[tanggal.month - 1]} ${tanggal.year}';
+  }
+
+  
+  void _onNavbarTap(int index) {
+    if (index == 0) {
+      _muatDashboard();
+      return;
+    }
+
+  Widget halamanTujuan;
+    switch (index) {
+      case 1:
+        halamanTujuan = const TugasPetugas();
+        break;
+      case 2:
+        halamanTujuan = const RiwayatPetugasPage();
+        break;
+      case 3:
+        halamanTujuan = const ProfilPetugasPage();
+        break;
+      default:
+        return;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => halamanTujuan,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
+      body: _isLoading
+    ? const Center(
+        child: CircularProgressIndicator(
+          color: _biru,
+        ),
+      )
+    : _errorMessage != null
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    color: Colors.red,
+                    size: 45,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Gagal Memuat Dashboard',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorMessage!,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _muatDashboard,
+                    child: const Text('Coba Lagi'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
@@ -55,7 +284,10 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNav(),
+      bottomNavigationBar: BottomNavbarPetugas(
+        currentIndex: 0,
+        onTap: _onNavbarTap,
+      ),
     );
   }
 
@@ -63,21 +295,6 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
   Widget _buildHeader() {
     return Row(
       children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: const Color(0xFFDBEAFE),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Center(
-            child: Text(
-              '👷',
-              style: TextStyle(fontSize: 26),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,50 +302,63 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
               Text(
                 'Halo, $nama 👋',
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: _teksGelap,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Text(
                 jabatan,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: _biru,
-                  height: 1.5,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 12),
         Stack(
           clipBehavior: Clip.none,
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+            InkWell(
+              onTap: _bukaNotifikasi,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.notifications_none_rounded,
+                  color: _teksGelap,
+                  size: 26,
+                ),
               ),
-              child: const Icon(Icons.notifications_none_rounded,
-                  color: _teksGelap, size: 24),
             ),
             if (jumlahNotifikasi > 0)
               Positioned(
                 top: -6,
                 right: -6,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF87171),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(
+                      color: Colors.white,
+                      width: 1.5,
+                    ),
                   ),
                   child: Text(
                     '$jumlahNotifikasi',
@@ -177,37 +407,6 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
                   letterSpacing: 0.8,
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withOpacity(0.35)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'Siaga / Aktif',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -221,7 +420,9 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Belum ada tugas baru yang ditugaskan Admin Sarpras ke akun $nama.',
+            daftarTugas.isEmpty
+                ? 'Belum ada tugas baru yang ditugaskan Admin Sarpras ke akun $nama.'
+                : 'Kamu memiliki ${daftarTugas.length} tugas aktif yang perlu ditangani.',
             style: const TextStyle(
               color: Color(0xFFDBEAFE),
               fontSize: 13,
@@ -326,9 +527,7 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
           ),
         ),
         GestureDetector(
-          onTap: () {
-            // TODO: buka halaman semua tugas
-          },
+          onTap: _bukaSemuaTugas,
           child: const Text(
             'Buka Semua',
             style: TextStyle(
@@ -351,7 +550,7 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: const Column(
+      child: Column(
         children: [
           Text(
             'Tidak Ada Tugas Aktif',
@@ -363,7 +562,7 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
           ),
           SizedBox(height: 8),
           Text(
-            'Laporan fasilitas akan otomatis masuk ke akun Budi setelah diverifikasi dan ditugaskan oleh Admin Sarpras.',
+            'Laporan fasilitas akan muncul di akun $nama setelah diverifikasi dan ditugaskan oleh Admin Sarpras.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
@@ -377,55 +576,121 @@ class _DashboardPetugasPageState extends State<DashboardPetugasPage> {
   }
 
   Widget _buildListTugas() {
-    // TODO: tampilkan daftar tugas dari database
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: daftarTugas.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) => const SizedBox(),
-    );
-  }
+      itemCount: daftarTugas.length > 3
+          ? 3
+          : daftarTugas.length,
+      separatorBuilder: (_, __) =>
+          const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final tugas = daftarTugas[index];
 
-  // ---------------- BOTTOM NAV ----------------
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-      ),
-      child: SafeArea(
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: (i) => setState(() => _selectedIndex = i),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          elevation: 0,
-          selectedItemColor: _biru,
-          unselectedItemColor: const Color(0xFF94A3B8),
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.bar_chart_rounded),
-              label: 'Dashboard',
+        final judul =
+            tugas['judul']?.toString() ?? 'Tanpa judul';
+
+        final lokasi =
+            tugas['lokasi']?.toString() ?? '-';
+        
+        final kategori =
+            tugas['kategori']?.toString() ?? '-';
+
+        final status =
+            tugas['status']?.toString() ?? '-';
+
+        final id =
+            tugas['id_laporan'];
+
+        return Material(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _bukaDetailTugas(tugas),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFFE2E8F0),
+              ),
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.assignment_turned_in_outlined),
-              label: 'Tugas',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.history_rounded),
-              label: 'Riwayat',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline_rounded),
-              label: 'Profil',
-            ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '#CR-$id',
+                  style: const TextStyle(
+                    color: _biru,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                judul,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: _teksGelap,
+                ),
+              ),
+              
+              const SizedBox(height: 6),
+
+              Row(
+                children: [
+                  const Icon(
+                    Icons.category_outlined,
+                    size: 14,
+                    color: _teksAbu,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    kategori,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: _teksAbu,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 16,
+                    color: _teksAbu,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      lokasi,
+                      style: const TextStyle(
+                        color: _teksAbu,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    status,
+                    style: const TextStyle(
+                      color: _biru,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
+        ),
+      );
+      },
     );
   }
 }

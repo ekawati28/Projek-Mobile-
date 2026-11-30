@@ -147,7 +147,22 @@ class _DetailLaporanPageState extends State<DetailLaporanPage> {
           }
 
           final detail = snapshot.data!;
-          final status = detail['status']?.toString() ?? 'Diajukan';
+
+          final status =
+              detail['status']?.toString() ?? 'Diajukan';
+
+          // Ambil catatan teknis langsung dari data laporan.
+          final catatan =
+              detail['lpr_catatan_penanganan']
+                  ?.toString()
+                  .trim() ?? '';
+
+          final waktuSelesai =
+              detail['lpr_waktu_selesai'];
+
+          debugPrint('ID LAPORAN: ${widget.laporan.idLaporan}');
+          debugPrint('CATATAN TEKNIS MAHASISWA: $catatan');
+          debugPrint('WAKTU SELESAI: $waktuSelesai');
 
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -199,65 +214,87 @@ class _DetailLaporanPageState extends State<DetailLaporanPage> {
 
                 // Bagian foto dan penugasan tetap seperti desain lama.
                 // Foto belum dihubungkan ke Supabase Storage.
-                const Text(
-                  'Foto Bukti Kerusakan:',
-                  style: TextStyle(
-                    color: teks,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                
-                FutureBuilder<String?>(
+                FutureBuilder<List<Map<String, dynamic>>>(
                   future: FotoService().getFotoUrlByLaporan(
                     widget.laporan.idLaporan,
                   ),
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState ==
-                        ConnectionState.waiting) {
-                      return Container(
-                        width: double.infinity,
-                        height: 160,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFD),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: garis),
-                        ),
-                        child: const CircularProgressIndicator(),
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(),
                       );
                     }
 
                     if (snapshot.hasError) {
-                      return const Text('Gagal memuat foto laporan.');
+                      return Text(
+                        'Gagal memuat foto: ${snapshot.error}',
+                      );
                     }
 
-                    final fotoUrl = snapshot.data;
+                    final daftarFoto = snapshot.data ?? [];
 
-                    if (fotoUrl == null || fotoUrl.isEmpty) {
+                    if (daftarFoto.isEmpty) {
                       return const Text('Belum ada foto laporan.');
                     }
 
-                    return ClipRRect(
-                      borderRadius: BorderRadius.circular(13),
-                      child: Image.network(
-                        fotoUrl,
-                        width: double.infinity,
-                        height: 220,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const SizedBox(
-                            height: 160,
-                            child: Center(
-                              child: Text('Foto tidak dapat ditampilkan.'),
-                            ),
-                          );
-                        },
-                      ),
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: daftarFoto.map((foto) {
+                        final jenis = foto['jenis_foto']?.toString() ?? 'sebelum';
+                        final url = foto['url_foto']?.toString() ?? '';
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                jenis == 'sesudah'
+                                    ? 'FOTO SETELAH PERBAIKAN:'
+                                    : 'FOTO SEBELUM PERBAIKAN:',
+                                style: const TextStyle(
+                                  color: teks,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(13),
+                                child: Image.network(
+                                  url,
+                                  width: double.infinity,
+                                  height: 220,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const SizedBox(
+                                      height: 160,
+                                      child: Center(
+                                        child: Text(
+                                          'Foto tidak dapat ditampilkan.',
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
                     );
                   },
                 ),
+
+                // CATATAN PENYELESAIAN TEKNIS PETUGAS.
+                if (catatan.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+
+                  _kartuCatatanTeknis(
+                    catatan,
+                    waktuSelesai,
+                  ),
+                ],
 
                 const SizedBox(height: 16),
                 FutureBuilder<Map<String, dynamic>?>(
@@ -511,6 +548,74 @@ class _DetailLaporanPageState extends State<DetailLaporanPage> {
               height: 1.5,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // Kartu catatan penyelesaian teknis.
+  Widget _kartuCatatanTeknis(
+    String catatan,
+    dynamic waktuSelesai,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        border: Border.all(
+          color: const Color(0xFFBBF7D0),
+        ),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.engineering_outlined,
+                color: Color(0xFF16A34A),
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Catatan Penyelesaian Teknis',
+                  style: TextStyle(
+                    color: Color(0xFF166534),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            catatan,
+            style: const TextStyle(
+              color: Color(0xFF334155),
+              fontSize: 11,
+              height: 1.7,
+            ),
+          ),
+
+          if (waktuSelesai != null) ...[
+            const SizedBox(height: 10),
+            const Divider(
+              color: Color(0xFFBBF7D0),
+            ),
+            Text(
+              'Diselesaikan: ${formatTanggal(waktuSelesai)}',
+              style: const TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 9,
+              ),
+            ),
+          ],
         ],
       ),
     );

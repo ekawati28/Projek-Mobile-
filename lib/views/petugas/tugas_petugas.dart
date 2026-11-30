@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'detail_tugas_petugas.dart';
+import '../../widgets/bottom_navbar_petugas.dart';
+import 'dashboard_petugas.dart';
+import 'riwayat_petugas_page.dart';
+import 'profil_petugas_page.dart';
+import '../../services/petugas/tugas_petugas_service.dart';
 
 class TugasPetugas extends StatefulWidget {
   const TugasPetugas({super.key});
@@ -11,117 +16,113 @@ class TugasPetugas extends StatefulWidget {
 class _TugasPetugasState extends State<TugasPetugas> {
   int _selectedTab = 0;
 
-  final List<Map<String, dynamic>> _semuaTugas = [
-    {
-      'id': '#CR-2026-0941',
-      'prioritas': 'Tinggi',
-      'status': 'Diajukan',
-      'judul': 'AC di LAP RPL Bermasalah',
-      'lokasi': 'LAP RPL',
-      'lokasiKampus': 'Kampus III',
-      'kategori': 'AC',
-      'tanggal': '19 Sep 2026',
-      'deskripsi':
-          'AC di LAP RPL tidak menyala sejak pagi dan ruangan menjadi sangat '
-              'panas saat praktikum berlangsung. Remote tidak merespons dan '
-              'terdengar bunyi denging dari indoor unit.',
-      'petugas': 'Budi',
-      'fotoLabel': 'AC LAP RPL',
-      'waktuFoto': '19 Sep 2026, 08:32 WIT',
-      'waktuFotoSebelum': '08:30 WIT',
-      'waktuFotoSesudah': '11:25 WIT',
-      'waktuSelesai': '19 Sep 2026, 11:30 WIT',
-      'catatanSelesai':
-          'Kapasitor 1.5 PK telah diganti dan freon R32 diisi ulang. Uji '
-              'fungsi pendinginan stabil pada suhu 20°C.',
-    },
-    {
-      'id': '#CR-0892',
-      'prioritas': 'Sedang',
-      'status': 'Diajukan',
-      'judul': 'Lampu LED Berkedip dan Mati',
-      'lokasi': 'JT3',
-      'lokasiKampus': 'Kampus III',
-      'kategori': 'Listrik',
-      'tanggal': '18 Sep 2026',
-      'deskripsi':
-          'Lampu LED pada ruang kelas berkedip dan akhirnya mati. Ruangan '
-              'menjadi gelap sehingga proses perkuliahan terganggu.',
-      'petugas': 'Budi',
-      'fotoLabel': 'LAMPU LED JT3',
-      'waktuFoto': '18 Sep 2026, 09:15 WIT',
-      'waktuFotoSebelum': '09:10 WIT',
-      'waktuFotoSesudah': '10:45 WIT',
-      'waktuSelesai': '18 Sep 2026, 10:50 WIT',
-      'catatanSelesai':
-          'Penggantian modul LED dan pemeriksaan jalur kelistrikan telah '
-              'dilakukan. Lampu menyala normal.',
-    },
-    {
-      'id': '#CR-0935',
-      'prioritas': 'Normal',
-      'status': 'Diproses',
-      'judul': 'Kipas Exhaust Macet',
-      'lokasi': 'LAP JAK',
-      'lokasiKampus': 'Kampus III',
-      'kategori': 'Listrik',
-      'tanggal': '19 Sep 2026',
-      'deskripsi':
-          'Kipas exhaust pada LAP JAK tidak berputar dan menimbulkan bunyi '
-              'kasar. Sirkulasi udara ruangan menjadi tidak optimal.',
-      'petugas': 'Budi',
-      'fotoLabel': 'KIPAS EXHAUST LAP JAK',
-      'waktuFoto': '19 Sep 2026, 10:05 WIT',
-      'waktuFotoSebelum': '10:00 WIT',
-      'waktuFotoSesudah': '11:10 WIT',
-      'waktuSelesai': '19 Sep 2026, 11:15 WIT',
-      'catatanSelesai':
-          'Pembersihan dan pelumasan bantalan kipas telah dilakukan. Kipas '
-              'kembali berputar normal.',
-    },
-    {
-      'id': '#CR-2026-0942',
-      'prioritas': 'Sedang',
-      'status': 'Diproses',
-      'judul': 'Pintu Toilet Rusak',
-      'lokasi': 'Gedung Kuliah III',
-      'lokasiKampus': 'Kampus III',
-      'kategori': 'Sarana',
-      'tanggal': '20 Sep 2026',
-      'deskripsi':
-          'Pintu toilet pada Gedung Kuliah III tidak dapat ditutup dengan '
-              'baik karena engsel longgar. Pengguna toilet merasa tidak nyaman.',
-      'petugas': 'Budi',
-      'fotoLabel': 'PINTU TOILET GK III',
-      'waktuFoto': '20 Sep 2026, 08:20 WIT',
-      'waktuFotoSebelum': '08:15 WIT',
-      'waktuFotoSesudah': '09:05 WIT',
-      'waktuSelesai': '20 Sep 2026, 09:10 WIT',
-      'catatanSelesai':
-          'Engsel pintu telah diperbaiki dan pintu dapat ditutup dengan '
-              'rapat.',
-    },
-  ];
+  String _formatTanggal(dynamic waktu) {
+    if (waktu == null) return '-';
+
+    final tanggal = DateTime.tryParse(waktu.toString());
+    if (tanggal == null) return waktu.toString();
+
+    const bulan = [
+      'Jan', 'Feb', 'Mar', 'Apr',
+      'Mei', 'Jun', 'Jul', 'Agu',
+      'Sep', 'Okt', 'Nov', 'Des',
+    ];
+
+    return '${tanggal.day} '
+        '${bulan[tanggal.month - 1]} '
+        '${tanggal.year}';
+  }
+
+  final TugasPetugasService _service = TugasPetugasService();
+
+  List<Map<String, dynamic>> _semuaTugas = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatTugas();
+  }
+
+  Future<void> _muatTugas() async {
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final data = await _service.getDaftarTugas();
+
+      if (!mounted) return;
+
+      setState(() {
+        _semuaTugas = List<Map<String, dynamic>>.from(data);
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+
+      debugPrint('Gagal mengambil tugas petugas: $e');
+    }
+  }
 
   List<Map<String, dynamic>> get _tugasBaru {
-    return _semuaTugas.where((tugas) => tugas['status'] == 'Diajukan').toList();
+    return _semuaTugas
+        .where((tugas) => tugas['status'] == 'Diverifikasi')
+        .toList();
   }
 
   List<Map<String, dynamic>> get _tugasDiproses {
     return _semuaTugas.where((tugas) => tugas['status'] == 'Diproses').toList();
   }
 
+  void _onNavbarTap(int index) {
+    if (index == 1) return;
+
+    Widget halamanTujuan;
+
+    switch (index) {
+      case 0:
+        halamanTujuan = const DashboardPetugasPage();
+        break;
+      case 2:
+        halamanTujuan = const RiwayatPetugasPage();
+        break;
+      case 3:
+        halamanTujuan = const ProfilPetugasPage();
+        break;
+      default:
+        return;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => halamanTujuan,
+      ),
+    );
+  }
+
   Future<void> _bukaDetail(Map<String, dynamic> tugas) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => DetailTugasPetugas(tugas: tugas),
+        builder: (_) => DetailTugasPetugas(tugas: tugas),
       ),
     );
 
     if (!mounted) return;
 
-    setState(() {});
+    await _muatTugas();
   }
 
   @override
@@ -209,68 +210,85 @@ class _TugasPetugasState extends State<TugasPetugas> {
             Expanded(
               child: Container(
                 color: const Color(0xFFF8FAFC),
-                child: daftarTugas.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                        itemCount: daftarTugas.length,
-                        itemBuilder: (context, index) {
-                          return _buildTaskCard(daftarTugas[index]);
-                        },
-                      ),
+                child: _isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF2563EB),
+                        ),
+                      )
+                    : _errorMessage != null
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline,
+                                    size: 42,
+                                    color: Colors.red,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Gagal Memuat Tugas',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    _errorMessage!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton(
+                                    onPressed: _muatTugas,
+                                    child: const Text('Coba Lagi'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : RefreshIndicator(
+                            onRefresh: _muatTugas,
+                            child: daftarTugas.isEmpty
+                                ? ListView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    children: [
+                                      SizedBox(
+                                        height: 300,
+                                        child: _buildEmptyState(),
+                                      ),
+                                    ],
+                                  )
+                                : ListView.builder(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16, 14, 16, 24,
+                                    ),
+                                    itemCount: daftarTugas.length,
+                                    itemBuilder: (context, index) {
+                                      return _buildTaskCard(
+                                        daftarTugas[index],
+                                      );
+                                    },
+                                  ),
+                          ),
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: BottomNavbarPetugas(
         currentIndex: 1,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        elevation: 8,
-        selectedItemColor: const Color(0xFF2563EB),
-        unselectedItemColor: const Color(0xFF94A3B8),
-        selectedFontSize: 10.5,
-        unselectedFontSize: 10.5,
-        selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w500,
-        ),
-        onTap: (index) {
-          if (index == 1) return;
-
-          const labels = ['Dashboard', 'Tugas', 'Riwayat', 'Profil'];
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Halaman ${labels[index]} belum dihubungkan.',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart_rounded, size: 22),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_outlined, size: 22),
-            activeIcon: Icon(Icons.assignment_turned_in_rounded, size: 22),
-            label: 'Tugas',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.history_rounded, size: 22),
-            label: 'Riwayat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded, size: 22),
-            label: 'Profil',
-          ),
-        ],
+        onTap: _onNavbarTap,
       ),
     );
   }
@@ -342,73 +360,60 @@ class _TugasPetugasState extends State<TugasPetugas> {
       ),
     );
   }
-
+    
   Widget _buildTaskCard(Map<String, dynamic> tugas) {
-    final String id = tugas['id']?.toString() ?? '';
-    final String prioritas = tugas['prioritas']?.toString() ?? 'Normal';
+    final String id = tugas['id']?.toString() ?? '-';
     final String status = tugas['status']?.toString() ?? 'Diajukan';
-    final String judul = tugas['judul']?.toString() ?? '';
-    final String lokasi = tugas['lokasi']?.toString() ?? '';
-    final String kategori = tugas['kategori']?.toString() ?? '';
-    final String tanggal = tugas['tanggal']?.toString() ?? '';
+    final String judul = tugas['judul']?.toString() ?? 'Tanpa judul';
+    final String lokasi = tugas['lokasi']?.toString() ?? '-';
+    final String kategori = tugas['kategori']?.toString() ?? '-';
+    final String tanggal = _formatTanggal(tugas['tanggal']);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFE2E8F0),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _bukaDetail(tugas),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 13,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+
+                // BARIS 1: ID dan Status
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                id,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF2563EB),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              _buildPill(
-                                'Prioritas $prioritas',
-                                _priorityTextColor(prioritas),
-                                _priorityBackgroundColor(prioritas),
-                              ),
-                            ],
-                          ),
+                      child: Text(
+                        id,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF2563EB),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     _buildPill(
                       status,
                       _statusTextColor(status),
@@ -416,19 +421,24 @@ class _TugasPetugasState extends State<TugasPetugas> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+
+                const SizedBox(height: 9),
+
+                // BARIS 2: Judul
                 Text(
                   judul,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    height: 1.3,
                     color: Color(0xFF0F172A),
                   ),
                 ),
-                const SizedBox(height: 10),
+
+                const SizedBox(height: 11),
+
+                // BARIS 3: Lokasi kiri, Kategori rata kanan
                 Row(
                   children: [
                     Expanded(
@@ -438,16 +448,36 @@ class _TugasPetugasState extends State<TugasPetugas> {
                         iconColor: const Color(0xFFEF4444),
                       ),
                     ),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: _buildInfoLine(
-                        Icons.local_offer_outlined,
-                        kategori,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.local_offer_outlined,
+                              size: 14,
+                              color: Color(0xFF94A3B8),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              kategori,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF475569),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+
+                const SizedBox(height: 9),
+
+                // BARIS 4: Waktu dan Detail
                 Row(
                   children: [
                     Expanded(
@@ -456,26 +486,27 @@ class _TugasPetugasState extends State<TugasPetugas> {
                         tanggal,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    GestureDetector(
-                      onTap: () => _bukaDetail(tugas),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Detail',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Text(
+                              'Detail',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF2563EB),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 17,
                               color: Color(0xFF2563EB),
                             ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 17,
-                            color: Color(0xFF2563EB),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -558,28 +589,6 @@ class _TugasPetugasState extends State<TugasPetugas> {
         ),
       ),
     );
-  }
-
-  Color _priorityTextColor(String prioritas) {
-    switch (prioritas) {
-      case 'Tinggi':
-        return const Color(0xFFDC2626);
-      case 'Sedang':
-        return const Color(0xFFEA580C);
-      default:
-        return const Color(0xFFDC2626);
-    }
-  }
-
-  Color _priorityBackgroundColor(String prioritas) {
-    switch (prioritas) {
-      case 'Tinggi':
-        return const Color(0xFFFEF2F2);
-      case 'Sedang':
-        return const Color(0xFFFFF7ED);
-      default:
-        return const Color(0xFFFEF2F2);
-    }
   }
 
   Color _statusTextColor(String status) {

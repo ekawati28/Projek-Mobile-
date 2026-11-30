@@ -2,6 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' as picker;
+import 'package:campusreport/services/petugas/tugas_petugas_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:camera/camera.dart';
 
 const Color _primary = Color(0xFF2563EB);
 const Color _background = Color(0xFFF8FAFC);
@@ -47,17 +50,6 @@ Color _statusBackgroundColor(String status) {
   }
 }
 
-Color _priorityColor(String prioritas) {
-  switch (prioritas) {
-    case 'Tinggi':
-      return const Color(0xFFDC2626);
-    case 'Sedang':
-      return const Color(0xFFEA580C);
-    default:
-      return const Color(0xFFDC2626);
-  }
-}
-
 class _CircleBackButton extends StatelessWidget {
   const _CircleBackButton();
 
@@ -98,54 +90,214 @@ class DetailTugasPetugas extends StatefulWidget {
 }
 
 class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
+  final TugasPetugasService _service = TugasPetugasService();
+
+  final SupabaseClient _supabase = Supabase.instance.client;
+
+  bool _sedangMemproses = false;
+
+  bool _memuatFoto = true;
+  String? _urlFoto;
+  String? _errorFoto;
+
   String get _id => widget.tugas['id']?.toString() ?? '';
-
-  String get _prioritas => widget.tugas['prioritas']?.toString() ?? 'Normal';
-
   String get _status => widget.tugas['status']?.toString() ?? 'Diajukan';
-
   String get _judul => widget.tugas['judul']?.toString() ?? '';
-
   String get _lokasi => widget.tugas['lokasi']?.toString() ?? '';
-
   String get _lokasiKampus =>
       widget.tugas['lokasiKampus']?.toString() ?? 'Kampus III';
 
   String get _kategori => widget.tugas['kategori']?.toString() ?? '';
-
   String get _tanggal => widget.tugas['tanggal']?.toString() ?? '';
-
   String get _petugas => widget.tugas['petugas']?.toString() ?? 'Budi';
-
   String get _deskripsi => widget.tugas['deskripsi']?.toString() ?? '';
-
   String get _fotoLabel => widget.tugas['fotoLabel']?.toString() ?? _judul;
-
   String get _waktuFoto => widget.tugas['waktuFoto']?.toString() ?? _tanggal;
+  
+  @override
+  void initState() {
+    super.initState();
+    _muatFotoLaporan();
+  }
 
-  Future<void> _mulaiPenanganan() async {
-    if (_status == 'Selesai') return;
-
-    if (_status != 'Diproses') {
-      setState(() {
-        widget.tugas['status'] = 'Diproses';
-      });
-    }
-
-    final selesai = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PenangananLaporanPage(tugas: widget.tugas),
-      ),
+  Future<void> _muatFotoLaporan() async {
+    final idLaporan = int.tryParse(
+      widget.tugas['id_laporan']?.toString() ?? '',
     );
 
-    if (!mounted) return;
+    if (idLaporan == null) {
+      if (!mounted) return;
+      setState(() {
+        _memuatFoto = false;
+        _errorFoto = 'ID laporan tidak ditemukan.';
+      });
+      return;
+    }
 
-    if (selesai == true) {
-      widget.tugas['status'] = 'Selesai';
-      Navigator.pop(context);
-    } else {
+    setState(() {
+      _memuatFoto = true;
+      _urlFoto = null;
+      _errorFoto = null;
+    });
+
+    try {
+      final data = await _supabase
+          .from('foto')
+          .select('path_foto, jenis_foto, ft_waktu_dibuat')
+          .eq('id_laporan', idLaporan)
+          .order('ft_waktu_dibuat', ascending: true);
+
+      Map<String, dynamic>? fotoSebelum;
+      Map<String, dynamic>? fotoSesudah;
+
+      for (final item in data) {
+        final path = item['path_foto']?.toString();
+
+        if (path == null || path.isEmpty) continue;
+
+        final url = await _supabase.storage
+            .from('foto-laporan')
+            .createSignedUrl(path, 3600);
+
+        final fotoItem = {
+          'url': url,
+          'waktu': _formatWit(item['ft_waktu_dibuat']),
+        };
+
+        final jenis = item['jenis_foto']
+            ?.toString()
+            .toLowerCase();
+
+        if (jenis == 'sebelum') {
+          fotoSebelum = fotoItem;
+        } else if (jenis == 'sesudah') {
+          fotoSesudah = fotoItem;
+        }
+      }
+
+      if (!mounted) return;
+
+      // Simpan URL foto sebelum dan sesudah.
+      widget.tugas['urlFotoSebelum'] = fotoSebelum?['url'];
+      widget.tugas['urlFotoSesudah'] = fotoSesudah?['url'];
+
+      widget.tugas['waktuFotoSebelum'] =
+          fotoSebelum?['waktu'] ?? '-';
+
+      widget.tugas['waktuFotoSesudah'] =
+          fotoSesudah?['waktu'] ?? '-';
+
+      setState(() {
+        // Halaman detail tugas menampilkan foto SEBELUM.
+        _urlFoto = fotoSebelum?['url'];
+        _memuatFoto = false;
+      });
+    } catch (e, stackTrace) {
+      debugPrint('ERROR MEMUAT FOTO: $e');
+      debugPrint('$stackTrace');
+
+      if (!mounted) return;
+
+      setState(() {
+        _memuatFoto = false;
+        _errorFoto = e.toString();
+      });
+    }
+  }
+
+  String _formatWit(dynamic waktu) {
+    if (waktu == null) return '-';
+
+    final tanggal = DateTime.tryParse(waktu.toString());
+
+    if (tanggal == null) return '-';
+
+    final wit = tanggal.toUtc().add(
+      const Duration(hours: 9),
+    );
+
+    const bulan = [
+      'Jan', 'Feb', 'Mar', 'Apr',
+      'Mei', 'Jun', 'Jul', 'Agu',
+      'Sep', 'Okt', 'Nov', 'Des',
+    ];
+
+    final jam = wit.hour.toString().padLeft(2, '0');
+    final menit = wit.minute.toString().padLeft(2, '0');
+
+    return '${wit.day} ${bulan[wit.month - 1]} '
+        '${wit.year}, $jam:$menit WIT';
+  }
+
+  Future<void> _mulaiPenanganan() async {
+    if (_status == 'Selesai' || _sedangMemproses) return;
+
+    final int? idLaporan =
+        (widget.tugas['id_laporan'] as num?)?.toInt();
+
+    if (idLaporan == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ID laporan tidak ditemukan.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _sedangMemproses = true;
+    });
+
+    try {
+      // Ubah status di Supabase jika masih Diverifikasi.
+      if (_status == 'Diverifikasi') {
+        await _service.ubahStatusLaporan(
+          idLaporan: idLaporan,
+          statusBaru: 'Diproses',
+        );
+
+        widget.tugas['status'] = 'Diproses';
+      }
+
+      if (!mounted) return;
+
       setState(() {});
+
+      // Buka halaman penanganan.
+      final selesai = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PenangananLaporanPage(
+            tugas: widget.tugas,
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      if (selesai == true) {
+        setState(() {
+          widget.tugas['status'] = 'Selesai';
+        });
+
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memulai penanganan: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sedangMemproses = false;
+        });
+      }
     }
   }
 
@@ -170,8 +322,6 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildPriorityBanner(),
-                      const SizedBox(height: 10),
                       Text(
                         _judul,
                         style: const TextStyle(
@@ -270,30 +420,7 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
       ),
     );
   }
-
-  Widget _buildPriorityBanner() {
-    final color = _priorityColor(_prioritas);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Text(
-        'Prioritas $_prioritas • Tugas $_status',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-    );
-  }
-
+    
   Widget _buildInfoCard() {
     return Container(
       width: double.infinity,
@@ -301,8 +428,8 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
       decoration: _petugasCardDecoration(),
       child: Column(
         children: [
+          // Baris pertama: Kategori dan Lokasi
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _buildInfoInline(
@@ -311,20 +438,24 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
                   _kategori,
                 ),
               ),
-              const SizedBox(width: 10),
               Expanded(
-                child: _buildInfoInline(
-                  Icons.location_on_outlined,
-                  'Lokasi:',
-                  _lokasi,
-                  iconColor: const Color(0xFFEF4444),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _buildInfoInline(
+                    Icons.location_on_outlined,
+                    'Lokasi:',
+                    _lokasi,
+                    iconColor: const Color(0xFFEF4444),
+                  ),
                 ),
               ),
             ],
           ),
+
           const SizedBox(height: 16),
+
+          // Baris kedua: Tanggal dan Status
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _buildInfoInline(
@@ -333,18 +464,24 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
                   _tanggal,
                 ),
               ),
-              const SizedBox(width: 10),
               Expanded(
-                child: _buildInfoInline(
-                  Icons.info_outline_rounded,
-                  'Status:',
-                  _status,
-                  valueColor: _primary,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _buildInfoInline(
+                    Icons.info_outline_rounded,
+                    'Status:',
+                    _status,
+                    valueColor: _primary,
+                    valueBold: true,
+                  ),
                 ),
               ),
             ],
           ),
+
           const SizedBox(height: 16),
+
+          // Baris ketiga: Petugas
           Row(
             children: [
               const Icon(
@@ -396,17 +533,24 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
     String label,
     String value, {
     Color iconColor = _textSecondary,
-    Color valueColor = _textDark,
+    Color valueColor = _textSecondary,
+    bool valueBold = false,
   }) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 16, color: iconColor),
+          child: Icon(
+            icon,
+            size: 16,
+            color: iconColor,
+          ),
         ),
         const SizedBox(width: 7),
-        Expanded(
+        Flexible(
+          fit: FlexFit.loose,
           child: Text.rich(
             TextSpan(
               children: [
@@ -421,8 +565,10 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
                 TextSpan(
                   text: value,
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                    fontWeight: valueBold
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                     color: valueColor,
                   ),
                 ),
@@ -487,36 +633,98 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
       ],
     );
   }
-
+    
   Widget _buildPhotoCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         children: [
-          Container(
-            width: 120,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE2E8F0),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Center(
-              child: Container(
-                width: 26,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF94A3B8),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              width: double.infinity,
+              height: 210,
+              color: const Color(0xFF334155),
+              child: _memuatFoto
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                      ),
+                    )
+                  : _errorFoto != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              mainAxisAlignment:
+                                  MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 35,
+                                  color: Colors.white70,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _errorFoto!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _muatFotoLaporan,
+                                  child: const Text(
+                                    'Coba Lagi',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : _urlFoto == null
+                          ? const Center(
+                              child: Text(
+                                'Belum ada foto laporan.',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            )
+                          : Image.network(
+                              _urlFoto!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (
+                                context,
+                                error,
+                                stackTrace,
+                              ) {
+                                return const Center(
+                                  child: Text(
+                                    'Gagal menampilkan foto.',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
             ),
           ),
-          const SizedBox(height: 14),
+
+          const SizedBox(height: 12),
+
           Text(
             'FOTO BUKTI: $_fotoLabel',
             textAlign: TextAlign.center,
@@ -526,12 +734,14 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
               color: Colors.white,
             ),
           ),
-          const SizedBox(height: 4),
+
+          const SizedBox(height: 5),
+
           Text(
             '$_lokasi $_lokasiKampus • $_waktuFoto',
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 9.5,
+              fontSize: 10,
               color: Color(0xFF94A3B8),
             ),
           ),
@@ -597,15 +807,23 @@ class _DetailTugasPetugasState extends State<DetailTugasPetugas> {
           width: double.infinity,
           height: 50,
           child: ElevatedButton.icon(
-            onPressed: selesai ? null : _mulaiPenanganan,
+            onPressed: selesai || _sedangMemproses
+                ? null
+                : _mulaiPenanganan,
             icon: Icon(
-              selesai
-                  ? Icons.check_circle_outline_rounded
-                  : Icons.play_arrow_rounded,
+              _sedangMemproses
+                  ? Icons.hourglass_top_rounded
+                  : selesai
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.play_arrow_rounded,
               size: 20,
             ),
             label: Text(
-              selesai ? 'Tugas Telah Selesai' : 'Mulai Penanganan',
+              _sedangMemproses
+                  ? 'Memproses...'
+                  : selesai
+                      ? 'Tugas Telah Selesai'
+                      : 'Mulai Penanganan',
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
@@ -641,10 +859,14 @@ class PenangananLaporanPage extends StatefulWidget {
 }
 
 class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
+  final TugasPetugasService _service = TugasPetugasService();
+
+  bool _sedangMenyimpan = false;
+  String _fotoEkstensi = 'jpg';
+    
   final picker.ImagePicker _imagePicker = picker.ImagePicker();
   final TextEditingController _catatanController = TextEditingController();
 
-  late final List<bool> _checklist;
   Uint8List? _fotoBytes;
   int _statusIndex = 0;
 
@@ -661,7 +883,8 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
   String get _waktuFotoSesudah =>
       widget.tugas['waktuFotoSesudah']?.toString() ?? '11:25 WIT';
 
-  String get _statusLabel => _statusIndex == 0 ? 'Diproses' : 'Siap Selesai';
+  String get _statusLabel =>
+    _statusIndex == 0 ? 'Diproses' : 'Selesai';
 
   Color get _statusAccent =>
       _statusIndex == 0 ? const Color(0xFF7C3AED) : _green;
@@ -671,7 +894,6 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
     super.initState();
 
     _catatanController.text = widget.tugas['catatanSelesai']?.toString() ?? '';
-    _checklist = List<bool>.filled(4, true);
   }
 
   @override
@@ -681,7 +903,7 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
   }
 
   Future<void> _gantiFoto() async {
-    final source = await showModalBottomSheet<picker.ImageSource>(
+    final source = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
@@ -698,7 +920,7 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
               children: [
                 ListTile(
                   leading: const Icon(
-                    Icons.photo_camera_outlined,
+                    Icons.photo_camera_rounded,
                     color: _primary,
                   ),
                   title: const Text(
@@ -708,8 +930,12 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  subtitle: const Text(
+                    'Buka kamera langsung dan ambil foto',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   onTap: () {
-                    Navigator.pop(sheetContext, picker.ImageSource.camera);
+                    Navigator.pop(sheetContext, 'camera');
                   },
                 ),
                 ListTile(
@@ -725,7 +951,7 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
                     ),
                   ),
                   onTap: () {
-                    Navigator.pop(sheetContext, picker.ImageSource.gallery);
+                    Navigator.pop(sheetContext, 'gallery');
                   },
                 ),
                 ListTile(
@@ -755,41 +981,84 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
     if (source == null || !mounted) return;
 
     try {
-      final hasil = await _imagePicker.pickImage(
-        source: source,
-        imageQuality: 85,
-        maxWidth: 1920,
-        maxHeight: 1920,
-      );
+      Uint8List? bytes;
+      String ekstensi = 'jpg';
 
-      if (hasil == null) return;
+      if (source == 'camera') {
+        // Membuka kamera realtime di dalam aplikasi.
+        bytes = await Navigator.push<Uint8List>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const KameraRealtimePage(),
+          ),
+        );
+      } else {
+        // Galeri tetap menggunakan image_picker.
+        final hasil = await _imagePicker.pickImage(
+          source: picker.ImageSource.gallery,
+          imageQuality: 85,
+          maxWidth: 1920,
+          maxHeight: 1920,
+        );
 
-      final bytes = await hasil.readAsBytes();
+        if (hasil != null) {
+          bytes = await hasil.readAsBytes();
 
-      if (!mounted) return;
+          final namaEkstensi =
+              hasil.name.split('.').last.toLowerCase();
+
+          ekstensi = namaEkstensi == 'png' ? 'png' : 'jpg';
+        }
+      }
+
+      if (bytes == null || !mounted) return;
 
       setState(() {
         _fotoBytes = bytes;
+        _fotoEkstensi = ekstensi;
       });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto berhasil diambil.'),
+          backgroundColor: _green,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Foto tidak dapat diambil. Periksa izin kamera atau galeri.',
-          ),
-          backgroundColor: Color(0xFFDC2626),
+        SnackBar(
+          content: Text('Gagal mengambil foto: $e'),
+          backgroundColor: Colors.red,
         ),
       );
     }
   }
-
+    
   Future<void> _selesaikan() async {
-    if (_catatanController.text.trim().isEmpty) {
+    if (_sedangMenyimpan) return;
+
+    // Petugas wajib memilih status Selesai.
+    if (_statusIndex != 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Catatan penyelesaian teknis wajib diisi.'),
+          content: Text(
+            'Pilih status Selesai terlebih dahulu.',
+          ),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
+    // Foto wajib diunggah.
+    if (_fotoBytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Foto setelah perbaikan wajib diunggah.',
+          ),
           backgroundColor: Color(0xFFDC2626),
         ),
       );
@@ -798,6 +1067,7 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
 
     FocusScope.of(context).unfocus();
 
+    // Konfirmasi penyelesaian.
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -815,9 +1085,8 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
             ),
           ),
           content: const Text(
-            'Pastikan seluruh pekerjaan teknis telah selesai dan foto '
-            'dokumentasi sudah sesuai. Laporan akan ditutup dan tidak dapat '
-            'diubah.',
+            'Pastikan pekerjaan teknis selesai dan foto '
+            'dokumentasi sudah sesuai. Laporan akan ditutup.',
             style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
@@ -839,20 +1108,12 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
                 Navigator.pop(dialogContext, true);
               },
               style: ElevatedButton.styleFrom(
+                disabledBackgroundColor: const Color(0xFFCBD5E1),
+                disabledForegroundColor: Colors.white,
                 backgroundColor: _green,
                 foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
               ),
-              child: const Text(
-                'Ya, Selesaikan',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              child: const Text('Ya, Selesaikan'),
             ),
           ],
         );
@@ -861,22 +1122,80 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
 
     if (konfirmasi != true || !mounted) return;
 
-    final selesai = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => LaporanSelesaiPage(
-          tugas: widget.tugas,
-          catatan: _catatanController.text.trim(),
-          fotoSesudah: _fotoBytes,
-        ),
-      ),
-    );
+    setState(() {
+      _sedangMenyimpan = true;
+    });
 
-    if (!mounted) return;
+    try {
+      final idLaporan =
+          (widget.tugas['id_laporan'] as num).toInt();
 
-    if (selesai == true) {
+      // Simpan foto, catatan, dan status ke Supabase.
+      await _service.selesaikanLaporan(
+        idLaporan: idLaporan,
+        fotoBytes: _fotoBytes!,
+        catatan: _catatanController.text.trim(),
+        ekstensi: _fotoEkstensi,
+      );
+
+      if (!mounted) return;
+
+      // Perbarui data lokal setelah Supabase berhasil.
       widget.tugas['status'] = 'Selesai';
-      Navigator.pop(context, true);
+      widget.tugas['catatanSelesai'] =
+          _catatanController.text.trim();
+
+      final waktu = DateTime.now();
+
+      const bulan = [
+        'Jan', 'Feb', 'Mar', 'Apr',
+        'Mei', 'Jun', 'Jul', 'Agu',
+        'Sep', 'Okt', 'Nov', 'Des',
+      ];
+
+      final jam = waktu.hour.toString().padLeft(2, '0');
+      final menit = waktu.minute.toString().padLeft(2, '0');
+
+      widget.tugas['waktuSelesai'] =
+          '${waktu.day} ${bulan[waktu.month - 1]} '
+          '${waktu.year}, $jam:$menit WIT';
+      
+      widget.tugas['waktuFotoSesudah'] =
+          widget.tugas['waktuSelesai'];
+
+      // Baru buka halaman konfirmasi setelah penyimpanan berhasil.
+      final selesai = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LaporanSelesaiPage(
+            tugas: widget.tugas,
+            catatan: _catatanController.text.trim(),
+            fotoSesudah: _fotoBytes,
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      if (selesai == true) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyelesaikan laporan: $e'),
+          backgroundColor: const Color(0xFFDC2626),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sedangMenyimpan = false;
+        });
+      }
     }
   }
 
@@ -913,11 +1232,14 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
                       const SizedBox(height: 12),
                       _buildStatusInfo(),
                       const SizedBox(height: 16),
-                      _buildSectionTitle('Daftar Pengerjaan Teknis:'),
-                      const SizedBox(height: 10),
-                      _buildChecklistCard(),
-                      const SizedBox(height: 16),
-                      _buildRequiredLabel('Catatan Penyelesaian Teknis'),
+                      const Text(
+                        'Catatan Penyelesaian Teknis (Opsional)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: _textDark,
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       _buildNotesField(),
                       const SizedBox(height: 16),
@@ -1057,7 +1379,7 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  index == 0 ? '1. Sedang\nDiproses' : '2. Siap\nSelesai',
+                  index == 0 ? '1. Diproses' : '2. Selesai',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -1123,72 +1445,6 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildChecklistCard() {
-    final items = [
-      'Pemeriksaan kondisi fisik fasilitas $_kategori di $_lokasi',
-      'Penggantian suku cadang atau perbaikan komponen rusak',
-      'Pengujian fungsionalitas fasilitas hingga bekerja optimal',
-      'Pembersihan area kerja setelah penanganan tuntas',
-    ];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: _petugasCardDecoration(),
-      child: Column(
-        children: List.generate(items.length, (index) {
-          return InkWell(
-            onTap: () {
-              setState(() {
-                _checklist[index] = !_checklist[index];
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: _checklist[index] ? _primary : Colors.white,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                        color: _checklist[index]
-                            ? _primary
-                            : const Color(0xFFCBD5E1),
-                      ),
-                    ),
-                    child: _checklist[index]
-                        ? const Icon(
-                            Icons.check_rounded,
-                            size: 13,
-                            color: Colors.white,
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      items[index],
-                      style: const TextStyle(
-                        fontSize: 12,
-                        height: 1.45,
-                        color: Color(0xFF475569),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
       ),
     );
   }
@@ -1369,19 +1625,25 @@ class _PenangananLaporanPageState extends State<PenangananLaporanPage> {
           width: double.infinity,
           height: 50,
           child: ElevatedButton.icon(
-            onPressed: _selesaikan,
+            onPressed: _sedangMenyimpan || _statusIndex != 1
+            ? null
+            : _selesaikan,
             icon: const Icon(
               Icons.check_circle_outline_rounded,
               size: 20,
             ),
-            label: const Text(
-              'Selesaikan Laporan',
-              style: TextStyle(
+            label: Text(
+              _sedangMenyimpan
+                  ? 'Menyimpan Laporan...'
+                  : 'Selesaikan Laporan',
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
               ),
             ),
             style: ElevatedButton.styleFrom(
+              disabledBackgroundColor: const Color(0xFFCBD5E1),
+              disabledForegroundColor: Colors.white,
               backgroundColor: _green,
               foregroundColor: Colors.white,
               elevation: 0,
@@ -1419,139 +1681,13 @@ class LaporanSelesaiPage extends StatelessWidget {
   String get _petugas => tugas['petugas']?.toString() ?? 'Budi';
 
   String get _waktuFotoSebelum =>
-      tugas['waktuFotoSebelum']?.toString() ?? '08:30 WIT';
+    tugas['waktuFotoSebelum']?.toString() ?? '-';
 
   String get _waktuFotoSesudah =>
-      tugas['waktuFotoSesudah']?.toString() ?? '11:25 WIT';
+      tugas['waktuFotoSesudah']?.toString() ?? '-';
 
   String get _waktuSelesai =>
       tugas['waktuSelesai']?.toString() ?? '19 Sep 2026, 11:30 WIT';
-
-  void _tampilkanRiwayat(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return SafeArea(
-          top: false,
-          child: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.history_rounded,
-                        size: 19,
-                        color: _primary,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'Riwayat Tugas Petugas',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: _textDark,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                      },
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        size: 20,
-                        color: _textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _background,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            _id,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: _primary,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Text(
-                              'Selesai',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF15803D),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _judul,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: _textDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Diselesaikan: $_waktuSelesai',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: _textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1615,7 +1751,7 @@ class LaporanSelesaiPage extends StatelessWidget {
                   TextSpan(
                     children: [
                       const TextSpan(
-                        text: 'Tiket ',
+                        text: 'Laporan ',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: _textSecondary,
@@ -1714,9 +1850,8 @@ class LaporanSelesaiPage extends StatelessWidget {
                 child: _buildPhotoDoc(
                   label: 'SEBELUM',
                   labelColor: const Color(0xFF94A3B8),
-                  innerText: 'Rusak',
-                  innerColor: const Color(0xFFF87171),
                   time: _waktuFotoSebelum,
+                  imageUrl: tugas['urlFotoSebelum']?.toString(),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1724,8 +1859,6 @@ class LaporanSelesaiPage extends StatelessWidget {
                 child: _buildPhotoDoc(
                   label: 'SESUDAH (OK)',
                   labelColor: const Color(0xFF4ADE80),
-                  innerText: 'Normal (OK)',
-                  innerColor: const Color(0xFF4ADE80),
                   time: _waktuFotoSesudah,
                   fotoBytes: fotoSesudah,
                 ),
@@ -1754,7 +1887,9 @@ class LaporanSelesaiPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '"$catatan"',
+                  catatan.trim().isEmpty
+                      ? 'Tidak ada catatan tambahan.'
+                      : catatan.trim(),
                   style: const TextStyle(
                     fontSize: 11.5,
                     height: 1.55,
@@ -1828,13 +1963,12 @@ class LaporanSelesaiPage extends StatelessWidget {
   Widget _buildPhotoDoc({
     required String label,
     required Color labelColor,
-    required String innerText,
-    required Color innerColor,
     required String time,
+    String? imageUrl,
     Uint8List? fotoBytes,
   }) {
     return Container(
-      height: 112,
+      height: 125,
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         borderRadius: BorderRadius.circular(10),
@@ -1847,55 +1981,65 @@ class LaporanSelesaiPage extends StatelessWidget {
             Image.memory(
               fotoBytes,
               fit: BoxFit.cover,
+            )
+          else if (imageUrl != null && imageUrl.isNotEmpty)
+            Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) {
+                return const Center(
+                  child: Text(
+                    'Gagal memuat foto',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                );
+              },
+            )
+          else
+            const Center(
+              child: Text(
+                'Foto tidak tersedia',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 10,
+                ),
+              ),
             ),
-          if (fotoBytes != null)
-            Container(
+
+          // Label foto di bagian atas.
+          Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              color: Colors.black.withValues(alpha: 0.45),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  color: labelColor,
+                ),
+              ),
+            ),
+          ),
+
+          // Waktu foto di bagian bawah.
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 5),
               color: Colors.black.withValues(alpha: 0.55),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.2,
-                    color: labelColor,
-                  ),
+              child: Text(
+                time,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 8,
+                  color: Colors.white,
                 ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A).withValues(
-                        alpha: fotoBytes != null ? 0.70 : 1,
-                      ),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      innerText,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: innerColor,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  time,
-                  style: const TextStyle(
-                    fontSize: 8,
-                    color: Color(0xFF94A3B8),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -1937,38 +2081,302 @@ class LaporanSelesaiPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  _tampilkanRiwayat(context);
-                },
-                icon: const Icon(
-                  Icons.history_rounded,
-                  size: 18,
-                  color: Color(0xFF334155),
-                ),
-                label: const Text(
-                  'Lihat Riwayat Tugas Petugas',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: _border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class KameraRealtimePage extends StatefulWidget {
+  const KameraRealtimePage({super.key});
+
+  @override
+  State<KameraRealtimePage> createState() =>
+      _KameraRealtimePageState();
+}
+
+class _KameraRealtimePageState extends State<KameraRealtimePage> {
+  CameraController? _controller;
+
+  bool _loading = true;
+  bool _mengambilFoto = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _inisialisasiKamera();
+  }
+
+  Future<void> _inisialisasiKamera() async {
+    try {
+      final cameras = await availableCameras();
+
+      if (cameras.isEmpty) {
+        throw Exception('Kamera tidak ditemukan pada perangkat.');
+      }
+
+      final kameraBelakang = cameras.firstWhere(
+        (camera) =>
+            camera.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+
+      final controller = CameraController(
+        kameraBelakang,
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
+
+      await controller.initialize();
+
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      setState(() {
+        _controller = controller;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _ambilFoto() async {
+    final controller = _controller;
+
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        _mengambilFoto) {
+      return;
+    }
+
+    setState(() {
+      _mengambilFoto = true;
+    });
+
+    try {
+      final hasil = await controller.takePicture();
+      final bytes = await hasil.readAsBytes();
+
+      if (!mounted) return;
+
+      Navigator.pop(context, bytes);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengambil foto: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+
+      setState(() {
+        _mengambilFoto = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                ),
+              )
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.no_photography_outlined,
+                            size: 55,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(height: 15),
+                          const Text(
+                            'Kamera Tidak Dapat Dibuka',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () {
+                              setState(() {
+                                _loading = true;
+                                _error = null;
+                              });
+                              _inisialisasiKamera();
+                            },
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (controller != null &&
+                          controller.value.isInitialized)
+                        Center(
+                          child: AspectRatio(
+                            aspectRatio:
+                                controller.value.aspectRatio,
+                            child: CameraPreview(controller),
+                          ),
+                        ),
+
+                      // Header kamera.
+                      Positioned(
+                        top: 12,
+                        left: 16,
+                        right: 16,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: () {
+                                Navigator.pop(context);
+                              },
+                              icon: const Icon(
+                                Icons.arrow_back_rounded,
+                                color: Colors.white,
+                                size: 27,
+                              ),
+                            ),
+                            const Expanded(
+                              child: Text(
+                                'Kamera Dokumentasi',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.circle,
+                              color: Colors.red,
+                              size: 10,
+                            ),
+                            const SizedBox(width: 5),
+                            const Text(
+                              'LIVE',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Panduan pengambilan gambar.
+                      const Positioned(
+                        left: 20,
+                        right: 20,
+                        bottom: 125,
+                        child: Text(
+                          'Arahkan kamera ke objek hasil perbaikan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black,
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Tombol shutter.
+                      Positioned(
+                        bottom: 25,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: GestureDetector(
+                            onTap: _mengambilFoto
+                                ? null
+                                : _ambilFoto,
+                            child: Container(
+                              width: 76,
+                              height: 76,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 5,
+                                ),
+                              ),
+                              child: Container(
+                                margin: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: _mengambilFoto
+                                      ? Colors.grey
+                                      : Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      if (_mengambilFoto)
+                        const Positioned.fill(
+                          child: ColoredBox(
+                            color: Color(0x55000000),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
       ),
     );
   }

@@ -1,51 +1,33 @@
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/dashboard_model.dart';
 import '../../models/laporan_model.dart';
 
-
 class DashboardService {
-
-  final SupabaseClient supabase =
-      Supabase.instance.client;
-
+  final SupabaseClient supabase = Supabase.instance.client;
 
   Future<DashboardModel> getDashboard() async {
+    final user = supabase.auth.currentUser;
 
-
-    final user =
-        supabase.auth.currentUser;
-
-
-    if(user == null){
-      throw Exception(
-        "User belum login"
-      );
+    if (user == null) {
+      throw Exception('User belum login.');
     }
 
+    // 1. Mengambil profil mahasiswa yang login.
+    final profile = await supabase
+        .from('pengguna')
+        .select()
+        .eq('auth_id', user.id)
+        .single();
 
-    final profile =
-        await supabase
-            .from('pengguna')
-            .select()
-            .eq(
-              'auth_id',
-              user.id,
-            )
-            .single();
+    final idPengguna = profile['id_pengguna'];
 
-    print(profile);
-    
-    final laporan =
-    await supabase
+    // 2. Mengambil seluruh status laporan mahasiswa.
+    final laporan = await supabase
         .from('laporan')
         .select('status')
-        .eq(
-          'id_pengguna',
-          profile['id_pengguna'],
-        );
-
-    print(laporan);
+        .eq('id_pengguna', idPengguna);
 
     int diajukan = 0;
     int diverifikasi = 0;
@@ -53,8 +35,7 @@ class DashboardService {
     int selesai = 0;
 
     for (final item in laporan) {
-      print(item['status']);
-      switch (item['status'].toString().trim()) {
+      switch (item['status']?.toString().trim()) {
         case 'Diajukan':
           diajukan++;
           break;
@@ -70,49 +51,37 @@ class DashboardService {
       }
     }
 
-    print('========== HASIL DASHBOARD ==========');
-    print('TOTAL LAPORAN: ${laporan.length}');
-    print('DIAJUKAN: $diajukan');
-    print('DIVERIFIKASI: $diverifikasi');
-    print('DIPROSES: $diproses');
-    print('SELESAI: $selesai');
-    print('=====================================');
-
+    // 3. Mengambil tiga laporan terbaru beserta
+    // catatan dan waktu penyelesaian dari Petugas.
     final laporanTerbaru = await supabase
-      .from('laporan')
-      .select('''
-        id_laporan,
-        lokasi,
-        lpr_deskripsi,
-        status,
-        lpr_waktu_dibuat,
-        pengguna!inner(nama_pengguna)
-      ''')
-      .eq('id_pengguna', profile['id_pengguna'])
-      .order('lpr_waktu_dibuat', ascending: false)
-      .limit(3);
+        .from('laporan')
+        .select('''
+          id_laporan,
+          lokasi,
+          lpr_deskripsi,
+          status,
+          lpr_waktu_dibuat,
+          lpr_catatan_penanganan,
+          lpr_waktu_selesai,
+          pengguna!inner(nama_pengguna)
+        ''')
+        .eq('id_pengguna', idPengguna)
+        .order('lpr_waktu_dibuat', ascending: false)
+        .limit(3);
 
-    final listLaporan =
-    laporanTerbaru
-        .map(
-          (item) =>
-              LaporanModel.fromJson(item),
-        )
+    // 4. Mengubah data Supabase menjadi LaporanModel.
+    final listLaporan = laporanTerbaru
+        .map((item) => LaporanModel.fromJson(item))
         .toList();
 
+    // 5. Mengembalikan data dashboard.
     return DashboardModel(
-      namaPengguna:
-          profile['nama_pengguna'],
-
+      namaPengguna: profile['nama_pengguna'] ?? 'Mahasiswa',
       diajukan: diajukan,
       diverifikasi: diverifikasi,
       diproses: diproses,
       selesai: selesai,
-
-      laporanTerbaru:listLaporan,
+      laporanTerbaru: listLaporan,
     );
-
-
   }
-
 }

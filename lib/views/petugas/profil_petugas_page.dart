@@ -1,621 +1,110 @@
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../widgets/bottom_navbar_petugas.dart';
+import '../auth/login_page.dart';
+import 'dashboard_petugas.dart';
+import 'tugas_petugas.dart';
+import 'riwayat_petugas_page.dart';
 
 class ProfilPetugasPage extends StatefulWidget {
   const ProfilPetugasPage({super.key});
 
   @override
-  State<ProfilPetugasPage> createState() => _ProfilPetugasPageState();
+  State<ProfilPetugasPage> createState() =>
+      _ProfilPetugasPageState();
 }
 
 class _ProfilPetugasPageState extends State<ProfilPetugasPage> {
-  int selectedIndex = 3;
+  final SupabaseClient supabase = Supabase.instance.client;
 
-  // WARNA
-  static const Color biru = Color(0xFF1749E8);
-  static const Color biruTua = Color(0xFF1D3FBA);
+  static const Color biru = Color(0xFF2563EB);
   static const Color gelap = Color(0xFF10182F);
   static const Color abu = Color(0xFF8295B2);
   static const Color garis = Color(0xFFE2E9F2);
-  static const Color teks = Color(0xFF243149);
 
+  bool _isLoading = true;
+  bool _sedangLogout = false;
+  String? _errorMessage;
+
+  Map<String, dynamic> profil = {};
 
   @override
-  Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.white,
-        statusBarIconBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
-        systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarDividerColor: Colors.white,
-      ),
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Column(
-            children: [
-              // =====================================
-              // HEADER PROFIL PETUGAS
-              // =====================================
-
-              Container(
-                height: 61,
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Color(0xFFE9EDF4),
-                      width: 1,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Profil Petugas',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111B32),
-                      ),
-                    ),
-
-                    // STATUS AKTIF
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECFFF7),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(
-                          color: const Color(0xFF8BEBC6),
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.circle,
-                            size: 9,
-                            color: Color(0xFF10B981),
-                          ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Status: Siaga Aktif',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF059669),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // =====================================
-              // KONTEN PROFIL
-              // =====================================
-
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    22,
-                    16,
-                    22,
-                    20,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-
-                      // =================================
-                      // KARTU IDENTITAS PETUGAS
-                      // =================================
-
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(
-                          16,
-                          18,
-                          16,
-                          17,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFF1D43C0),
-                              Color(0xFF10182F),
-                            ],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.10),
-                              blurRadius: 9,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-
-                            // FOTO DAN IDENTITAS
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-
-                                // AVATAR
-                                Container(
-                                  width: 65,
-                                  height: 65,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFDCEBFF),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Center(
-                                    child: Text(
-                                      '👷',
-                                      style: TextStyle(
-                                        fontSize: 32,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                                const SizedBox(width: 15),
-
-                                // NAMA DAN JABATAN
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'Pak Rustam',
-                                        style: TextStyle(
-                                          fontSize: 19,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-
-                                      const SizedBox(height: 5),
-
-                                      const Text(
-                                        'ID: TK-094-RUSTAM',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF8FC5FF),
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-
-                                      const SizedBox(height: 8),
-
-                                      const Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Icon(
-                                            Icons.build_outlined,
-                                            size: 16,
-                                            color: Color(0xFF62B5FF),
-                                          ),
-                                          SizedBox(width: 7),
-                                          Expanded(
-                                            child: Text(
-                                              'Teknisi Senior Listrik & HVAC',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                height: 1.4,
-                                                color: Color(0xFFE1E9F8),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 17),
-
-                            // GARIS PEMBATAS
-                            Container(
-                              height: 1,
-                              width: double.infinity,
-                              color: Colors.white.withOpacity(0.16),
-                            ),
-
-                            const SizedBox(height: 14),
-
-                            // STATISTIK
-                            const Row(
-                              children: [
-
-                                // TUNTAS
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        '41',
-                                        style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      SizedBox(height: 3),
-                                      Text(
-                                        'Tuntas',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFFDCE5F5),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                // RATING
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.star,
-                                            size: 17,
-                                            color: Color(0xFFFFB800),
-                                          ),
-                                          SizedBox(width: 3),
-                                          Text(
-                                            '4.9',
-                                            style: TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFFFFB800),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      SizedBox(height: 3),
-                                      Text(
-                                        'Rating',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFFDCE5F5),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                // RATA-RATA
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        '1.2 Jam',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF00D6A0),
-                                        ),
-                                      ),
-                                      SizedBox(height: 3),
-                                      Text(
-                                        'Rata-rata',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFFDCE5F5),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // =================================
-                      // JUDUL UNIT PENUGASAN
-                      // =================================
-
-                      const Text(
-                        'Unit Penugasan & Wilayah Kerja',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: teks,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // =================================
-                      // KARTU INFORMASI PEKERJAAN
-                      // =================================
-
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFD),
-                          borderRadius: BorderRadius.circular(17),
-                          border: Border.all(
-                            color: garis,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-
-                            // WILAYAH TUGAS
-                            _buildInfoRow(
-                              icon: Icons.workspace_premium_outlined,
-                              title: 'Wilayah Tugas:',
-                              value: 'Kampus III Jati Unkhair',
-                            ),
-
-                            _buildDivider(),
-
-                            // JAM SHIFT
-                            _buildInfoRow(
-                              icon: Icons.access_time,
-                              title: 'Jam Shift:',
-                              value: '08:00 - 16:30 WIT',
-                            ),
-
-                            _buildDivider(),
-
-                            // KONTAK DARURAT
-                            _buildInfoRow(
-                              icon: Icons.call_outlined,
-                              title: 'Kontak Darurat:',
-                              value: '0812-4433-2211',
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // =================================
-                      // TOMBOL KELUAR PORTAL
-                      // =================================
-
-                      SizedBox(
-                        width: double.infinity,
-                        height: 46,
-                        child: OutlinedButton.icon(
-                          onPressed: _showLogoutDialog,
-                          icon: const Icon(
-                            Icons.logout,
-                            size: 18,
-                            color: Colors.red,
-                          ),
-                          label: const Text(
-                            'Keluar Portal Petugas',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.red,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFFF0F0),
-                            side: const BorderSide(
-                              color: Color(0xFFFFBABA),
-                              width: 1,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            elevation: 0,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // =====================================
-              // BOTTOM NAVIGATION
-              // =====================================
-
-              Container(
-                height: 76,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(
-                    top: BorderSide(
-                      color: Color(0xFFE0E7F0),
-                      width: 1,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    _buildNavItem(
-                      icon: Icons.bar_chart_outlined,
-                      label: 'Dashboard',
-                      index: 0,
-                    ),
-
-                    _buildNavItem(
-                      icon: Icons.assignment_outlined,
-                      label: 'Tugas',
-                      index: 1,
-                    ),
-
-                    _buildNavItem(
-                      icon: Icons.history,
-                      label: 'Riwayat',
-                      index: 2,
-                    ),
-
-                    _buildNavItem(
-                      icon: Icons.person_outline,
-                      label: 'Profil',
-                      index: 3,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void initState() {
+    super.initState();
+    _muatProfil();
   }
 
   // =============================================
-  // WIDGET BARIS INFORMASI
+  // MENGAMBIL PROFIL PETUGAS DARI SUPABASE
   // =============================================
 
-  Widget _buildInfoRow({
-    required IconData icon,
-    required String title,
-    required String value,
-  }) {
-    return SizedBox(
-      height: 42,
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 16,
-            color: abu,
-          ),
+  Future<void> _muatProfil() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
 
-          const SizedBox(width: 9),
+    try {
+      final user = supabase.auth.currentUser;
 
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: Color(0xFF7186A6),
-            ),
-          ),
+      if (user == null) {
+        throw Exception('Sesi login tidak ditemukan.');
+      }
 
-          const Spacer(),
+      final pengguna = await supabase
+          .from('pengguna')
+          .select(
+            'id_pengguna, auth_id, nama_pengguna, email, role',
+          )
+          .eq('auth_id', user.id)
+          .single();
 
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF26334A),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+      if (pengguna['role'] != 'petugas') {
+        throw Exception('Akun bukan petugas.');
+      }
+
+      final detail = await supabase
+          .from('detail_petugas')
+          .select('jabatan, keahlian, no_telepon')
+          .eq('id_pengguna', pengguna['id_pengguna'])
+          .maybeSingle();
+
+      if (!mounted) return;
+
+      setState(() {
+        profil = {
+          ...Map<String, dynamic>.from(pengguna),
+          'jabatan': detail?['jabatan'] ?? 'Belum diisi',
+          'keahlian': detail?['keahlian'] ?? 'Belum diisi',
+          'no_telepon': detail?['no_telepon'] ?? '-',
+        };
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+
+      debugPrint('Gagal memuat profil petugas: $e');
+    }
   }
 
   // =============================================
-  // GARIS PEMBATAS INFORMASI
+  // LOGOUT
   // =============================================
 
-  Widget _buildDivider() {
-    return const Divider(
-      height: 1,
-      thickness: 0.8,
-      color: Color(0xFFE5EAF2),
-    );
-  }
-
-  // =============================================
-  // NAVIGASI BAWAH
-  // =============================================
-
-  Widget _buildNavItem({
-    required IconData icon,
-    required String label,
-    required int index,
-  }) {
-    final bool isSelected = selectedIndex == index;
-
-    return Expanded(
-      child: InkWell(
-        onTap: () {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        child: SizedBox(
-          height: double.infinity,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 22,
-                color: isSelected
-                    ? biru
-                    : const Color(0xFF8FA2BF),
-              ),
-
-              const SizedBox(height: 3),
-
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected
-                      ? FontWeight.w700
-                      : FontWeight.w400,
-                  color: isSelected
-                      ? biru
-                      : const Color(0xFF8FA2BF),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // =============================================
-  // DIALOG LOGOUT
-  // =============================================
-
-  void _showLogoutDialog() {
-    showDialog(
+  Future<void> _showLogoutDialog() async {
+    final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
@@ -623,40 +112,672 @@ class _ProfilPetugasPageState extends State<ProfilPetugasPage> {
             'Konfirmasi Keluar',
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.bold,
+              color: gelap,
             ),
           ),
           content: const Text(
             'Apakah Anda yakin ingin keluar dari portal petugas?',
             style: TextStyle(
               fontSize: 14,
+              color: Color(0xFF64748B),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(dialogContext);
+                Navigator.pop(dialogContext, false);
               },
               child: const Text('Batal'),
             ),
-
-            TextButton(
+            ElevatedButton(
               onPressed: () {
-                Navigator.pop(dialogContext);
-
-                // Hubungkan fungsi logout di sini.
+                Navigator.pop(dialogContext, true);
               },
-              child: const Text(
-                'Keluar',
-                style: TextStyle(
-                  color: Colors.red,
-                  fontWeight: FontWeight.w700,
-                ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
               ),
+              child: const Text('Keluar'),
             ),
           ],
         );
       },
+    );
+
+    if (konfirmasi != true || !mounted) return;
+
+    await _logout();
+  }
+
+  Future<void> _logout() async {
+    if (_sedangLogout) return;
+
+    setState(() {
+      _sedangLogout = true;
+    });
+
+    try {
+      await supabase.auth.signOut();
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LoginPage(),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _sedangLogout = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal keluar: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // =============================================
+  // NAVIGASI
+  // =============================================
+  
+  void _onNavbarTap(int index) {
+    if (index == 3) return;
+
+    Widget halamanTujuan;
+
+    switch (index) {
+      case 0:
+        halamanTujuan = const DashboardPetugasPage();
+        break;
+      case 1:
+        halamanTujuan = const TugasPetugas();
+        break;
+      case 2:
+        halamanTujuan = const RiwayatPetugasPage();
+        break;
+      default:
+        return;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => halamanTujuan,
+      ),
+    );
+  }
+
+  // =============================================
+  // BUILD
+  // =============================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(),
+
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: biru,
+                      ),
+                    )
+                  : _errorMessage != null
+                      ? _buildError()
+                      : _buildKontenProfil(),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: BottomNavbarPetugas(
+        currentIndex: 3,
+        onTap: _onNavbarTap,
+      ),
+    );
+  }
+
+  // =============================================
+  // HEADER
+  // =============================================
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          bottom: BorderSide(color: Color(0xFFE9EDF4)),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 43,
+            height: 43,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF1FF),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(
+              Icons.person_outline_rounded,
+              color: biru,
+              size: 25,
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Profil Petugas',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: gelap,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Informasi akun dan pekerjaan',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF8295B2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAFBF2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.verified_user_rounded,
+              color: Color(0xFF16A36A),
+              size: 22,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  // =============================================
+  // KONTEN PROFIL
+  // =============================================
+  Widget _buildKontenProfil() {
+    return Container(
+      color: const Color(0xFFF5F8FD),
+      child: RefreshIndicator(
+        color: biru,
+        onRefresh: _muatProfil,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildKartuIdentitas(),
+
+              const SizedBox(height: 27),
+
+              const Text(
+                'Informasi Pekerjaan',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: gelap,
+                ),
+              ),
+
+              const SizedBox(height: 5),
+
+              const Text(
+                'Informasi kontak dan keahlian petugas.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: abu,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              _buildKartuInformasi(),
+
+              const SizedBox(height: 24),
+
+              // Tombol keluar.
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: garis),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Akun Anda',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: gelap,
+                      ),
+                    ),
+
+                    const SizedBox(height: 5),
+
+                    const Text(
+                      'Pastikan Anda keluar setelah selesai menggunakan portal.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: abu,
+                      ),
+                    ),
+
+                    const SizedBox(height: 15),
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 49,
+                      child: OutlinedButton.icon(
+                        onPressed: _sedangLogout
+                            ? null
+                            : _showLogoutDialog,
+                        icon: _sedangLogout
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFFDC4444),
+                                ),
+                              )
+                            : const Icon(
+                                Icons.logout_rounded,
+                                size: 19,
+                              ),
+                        label: Text(
+                          _sedangLogout
+                              ? 'Sedang Keluar...'
+                              : 'Keluar dari Portal Petugas',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFDC4444),
+                          backgroundColor: const Color(0xFFFFF5F5),
+                          side: const BorderSide(
+                            color: Color(0xFFFFD5D5),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  // =============================================
+  // KARTU IDENTITAS
+  // =============================================
+  Widget _buildKartuIdentitas() {
+    final nama =
+        profil['nama_pengguna']?.toString() ?? 'Petugas';
+
+    final id =
+        profil['id_pengguna']?.toString() ?? '-';
+
+    final jabatan =
+        profil['jabatan']?.toString() ?? '-';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(21),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF2862E9),
+            Color(0xFF17358F),
+            Color(0xFF10182F),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(23),
+        boxShadow: [
+          BoxShadow(
+            color: biru.withOpacity(0.20),
+            blurRadius: 20,
+            offset: const Offset(0, 9),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 67,
+                height: 67,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.35),
+                    width: 1.5,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.engineering_rounded,
+                  color: Colors.white,
+                  size: 38,
+                ),
+              ),
+
+              const SizedBox(width: 15),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nama,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+
+                    const SizedBox(height: 5),
+
+                    Text(
+                      'ID Pengguna: $id',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFBBD6FF),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 7,
+                      color: Color(0xFF16A34A),
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'Aktif',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          Container(
+            width: double.infinity,
+            height: 1,
+            color: Colors.white.withOpacity(0.20),
+          ),
+
+          const SizedBox(height: 15),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.build_circle_outlined,
+                color: Color(0xFFBBD6FF),
+                size: 19,
+              ),
+
+              const SizedBox(width: 9),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'JABATAN',
+                      style: TextStyle(
+                        fontSize: 9,
+                        letterSpacing: 1,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFBBD6FF),
+                      ),
+                    ),
+
+                    const SizedBox(height: 3),
+
+                    Text(
+                      jabatan,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // =============================================
+  // INFORMASI PEKERJAAN
+    // =============================================
+  Widget _buildKartuInformasi() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 5,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: garis),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1E3A5F).withOpacity(0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _buildInfoRow(
+            icon: Icons.email_outlined,
+            title: 'Email',
+            value: profil['email']?.toString() ?? '-',
+          ),
+
+          _buildDivider(),
+
+          _buildInfoRow(
+            icon: Icons.handyman_outlined,
+            title: 'Keahlian',
+            value: profil['keahlian']?.toString() ?? '-',
+          ),
+
+          _buildDivider(),
+
+          _buildInfoRow(
+            icon: Icons.phone_outlined,
+            title: 'Nomor Telepon',
+            value: profil['no_telepon']?.toString() ?? '-',
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 15),
+      child: Row(
+        children: [
+          Container(
+            width: 39,
+            height: 39,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEFF4FF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              size: 19,
+              color: biru,
+            ),
+          ),
+
+          const SizedBox(width: 13),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF8295B2),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+
+                const SizedBox(height: 4),
+
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF26334A),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDivider() {
+    return const Divider(
+      height: 1,
+      thickness: 0.8,
+      color: garis,
+    );
+  }
+
+  // =============================================
+  // ERROR
+  // =============================================
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline,
+              color: Colors.red,
+              size: 45,
+            ),
+
+            const SizedBox(height: 12),
+
+            const Text(
+              'Gagal Memuat Profil',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              _errorMessage ?? 'Terjadi kesalahan.',
+              textAlign: TextAlign.center,
+            ),
+
+            const SizedBox(height: 16),
+
+            ElevatedButton(
+              onPressed: _muatProfil,
+              child: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
