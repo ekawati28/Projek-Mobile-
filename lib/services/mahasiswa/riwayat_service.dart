@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RiwayatService {
@@ -11,14 +10,8 @@ class RiwayatService {
       throw Exception('User belum login');
     }
 
-    final pengguna = await supabase
-        .from('pengguna')
-        .select('id_pengguna')
-        .eq('auth_id', user.id)
-        .single();
-
+    final pengguna = await supabase.from('pengguna').select('id_pengguna').eq('auth_id', user.id).single();
     final idPengguna = pengguna['id_pengguna'] as int;
-
     final data = await supabase
         .from('laporan')
         .select('''

@@ -4,12 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class AdminLaporanService {
   final SupabaseClient supabase = Supabase.instance.client;
 
-  static const List<String> urutanStatus = [
-    'Diajukan',
-    'Diverifikasi',
-    'Diproses',
-    'Selesai',
-  ];
+  static const List<String> urutanStatus = ['Diajukan','Diverifikasi','Diproses','Selesai'];
 
   Future<void> _pastikanAdmin() async {
     final user = supabase.auth.currentUser;
@@ -39,15 +34,8 @@ class AdminLaporanService {
       throw Exception('Status laporan tidak valid.');
     }
 
-    // Ambil status laporan saat ini.
-    final laporan = await supabase
-        .from('laporan')
-        .select('id_laporan, status')
-        .eq('id_laporan', idLaporan)
-        .single();
-
+    final laporan = await supabase.from('laporan').select('id_laporan, status').eq('id_laporan', idLaporan).single();
     final String statusLama = laporan['status'];
-
     final int indeksLama = urutanStatus.indexOf(statusLama);
     final int indeksBaru = urutanStatus.indexOf(statusBaru);
 
@@ -66,10 +54,8 @@ class AdminLaporanService {
       'status': statusBaru,
     };
 
-    // Catat waktu ketika laporan pertama kali diverifikasi.
     if (statusBaru == 'Diverifikasi') {
-      perubahan['lpr_waktu_diverifikasi'] =
-          DateTime.now().toUtc().toIso8601String();
+      perubahan['lpr_waktu_diverifikasi'] = DateTime.now().toUtc().toIso8601String();
     }
 
     final hasil = await supabase
@@ -88,15 +74,12 @@ class AdminLaporanService {
         'Status laporan sudah berubah. Muat ulang data.',
       );
     }
-
-    // Trigger database menangani riwayat dan notifikasi.
     return Map<String, dynamic>.from(hasil);
   }
   
   Future<List<Map<String, dynamic>>> getDaftarLaporan() async {
     await _pastikanAdmin();
 
-    // 1. Mengambil seluruh data laporan.
     final laporan = await supabase
         .from('laporan')
         .select(
@@ -110,13 +93,7 @@ class AdminLaporanService {
       return [];
     }
 
-    // Mengambil nama kategori berdasarkan ID kategori laporan.
-    final idKategori = laporan
-        .map((item) => item['id_kategori'])
-        .where((id) => id != null)
-        .toSet()
-        .toList();
-
+    final idKategori = laporan.map((item) => item['id_kategori']).where((id) => id != null).toSet().toList();
     final kategori = idKategori.isEmpty
         ? []
         : await supabase
@@ -124,78 +101,45 @@ class AdminLaporanService {
             .select('id_kategori, nama_kategori')
             .inFilter('id_kategori', idKategori);
 
-    // Mapping ID kategori dengan nama kategori.
     final Map<dynamic, String> dataKategori = {
       for (final item in kategori)
-        item['id_kategori']: 
-            item['nama_kategori']?.toString() ?? '-',
+        item['id_kategori']: item['nama_kategori']?.toString() ?? '-',
     };
 
-    // 2. Mengambil ID mahasiswa yang membuat laporan.
-    final idPengguna = laporan
-        .map((item) => item['id_pengguna'])
-        .toSet()
-        .toList();
+    final idPengguna = laporan.map((item) => item['id_pengguna']).toSet().toList();
 
-    // 3. Mengambil nama dan email mahasiswa.
     final pengguna = await supabase
         .from('pengguna')
         .select('id_pengguna, nama_pengguna, email')
         .inFilter('id_pengguna', idPengguna);
 
-    // 4. Membuat mapping data mahasiswa.
     final Map<dynamic, Map<String, dynamic>> dataPengguna = {
       for (final item in pengguna)
         item['id_pengguna']: Map<String, dynamic>.from(item),
     };
 
-    // 5. Menggabungkan data laporan dan data mahasiswa.
     return laporan.map((item) {
-      final waktu =
-          item['lpr_waktu_dibuat']?.toString() ?? '' ;
-
+      final waktu = item['lpr_waktu_dibuat']?.toString() ?? '' ;
       final profil = dataPengguna[item['id_pengguna']];
-
-      final namaPengguna =
-          profil?['nama_pengguna']?.toString() ??
-          'Pengguna tidak ditemukan';
-
-      final emailPengguna =
-          profil?['email']?.toString() ?? '-';
-
-      final judulLaporan =
-          item['judul']?.toString() ?? 'Tanpa judul';
-
-      final deskripsi =
-          item['lpr_deskripsi']?.toString() ?? '-';
+      final namaPengguna = profil?['nama_pengguna']?.toString() ?? 'Pengguna tidak ditemukan';
+      final emailPengguna = profil?['email']?.toString() ?? '-';
+      final judulLaporan = item['judul']?.toString() ?? 'Tanpa judul';
+      final deskripsi = item['lpr_deskripsi']?.toString() ?? '-';
 
       return {
-        // Identitas laporan.
         'id_laporan': item['id_laporan'],
         'id': '#CR-${item['id_laporan']}',
-
-        // Judul: untuk daftar dan halaman detail.
         'title': judulLaporan,
         'judul': judulLaporan,
-
-        // Identitas mahasiswa.
         'pelapor': namaPengguna,
         'nama_pelapor': namaPengguna,
         'email': emailPengguna,
-
-        // Informasi laporan.
-        // Informasi laporan.
         'status': item['status'] ?? 'Diajukan',
-        'lpr_waktu_diverifikasi':
-            item['lpr_waktu_diverifikasi'],
+        'lpr_waktu_diverifikasi': item['lpr_waktu_diverifikasi'],
         'kategori': dataKategori[item['id_kategori']] ?? '-',
         'lokasi': item['lokasi']?.toString() ?? '-',
         'deskripsi': deskripsi,
-
-        // Tanggal laporan.
-        'tanggal': waktu.isNotEmpty
-            ? waktu.split('T').first
-            : '-',
+        'tanggal': waktu.isNotEmpty ? waktu.split('T').first : '-',
       };
     }).toList();
   }
@@ -241,7 +185,6 @@ class AdminLaporanService {
         'url_foto': signedUrl,
       });
     }
-
     return hasil;
   }
   
@@ -250,7 +193,6 @@ class AdminLaporanService {
   ) async {
     await _pastikanAdmin();
 
-    // Mengambil riwayat berdasarkan ID laporan.
     final riwayat = await supabase
         .from('riwayat')
         .select(
@@ -264,26 +206,17 @@ class AdminLaporanService {
       return [];
     }
 
-    // Mengambil ID pengguna yang tercatat dalam riwayat.
-    final idPengguna = riwayat
-        .map((item) => item['id_pengguna'])
-        .toSet()
-        .toList();
-
-    // Mengambil nama pengguna.
+    final idPengguna = riwayat.map((item) => item['id_pengguna']).toSet().toList();
     final pengguna = await supabase
         .from('pengguna')
         .select('id_pengguna, nama_pengguna')
         .inFilter('id_pengguna', idPengguna);
-
-    // Membuat mapping ID dan nama pengguna.
     final Map<dynamic, String> namaPengguna = {
       for (final item in pengguna)
         item['id_pengguna']:
             item['nama_pengguna']?.toString() ?? 'Tanpa nama',
     };
 
-    // Menggabungkan riwayat dan identitas pengguna.
     return riwayat.map((item) {
       return {
         ...Map<String, dynamic>.from(item),
@@ -293,7 +226,6 @@ class AdminLaporanService {
     }).toList();
   }
 
-    // Mengambil catatan penyelesaian teknis dari Petugas.
     Future<Map<String, dynamic>?> getCatatanPenanganan(
       int idLaporan,
     ) async {
@@ -310,7 +242,6 @@ class AdminLaporanService {
       if (data == null) {
         return null;
       }
-
       return Map<String, dynamic>.from(data);
     }
 }

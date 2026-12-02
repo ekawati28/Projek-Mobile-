@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileService {
@@ -11,24 +10,10 @@ class ProfileService {
       throw Exception('User belum login');
     }
 
-    // 1. Mengambil data pengguna yang sedang login.
-    final pengguna = await supabase
-        .from('pengguna')
-        .select('id_pengguna, nama_pengguna, email')
-        .eq('auth_id', user.id)
-        .single();
-
+    final pengguna = await supabase.from('pengguna').select('id_pengguna, nama_pengguna, email').eq('auth_id', user.id).single();
     final idPengguna = pengguna['id_pengguna'];
-
-    // 2. Mengambil seluruh status laporan milik pengguna.
-    final laporan = await supabase
-        .from('laporan')
-        .select('id_laporan, status')
-        .eq('id_pengguna', idPengguna);
-
-    // 3. Menghitung statistik laporan.
+    final laporan = await supabase.from('laporan').select('id_laporan, status').eq('id_pengguna', idPengguna);
     final totalLaporan = laporan.length;
-
     final totalSelesai = laporan.where((item) {
       return item['status']?.toString().toLowerCase() ==
           'selesai';

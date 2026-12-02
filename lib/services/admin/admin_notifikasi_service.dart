@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class AdminNotifikasiService {
   final SupabaseClient supabase = Supabase.instance.client;
 
-  // Mengambil ID Admin yang sedang login.
   Future<int> getIdAdmin() async {
     final user = supabase.auth.currentUser;
 
@@ -25,33 +24,26 @@ class AdminNotifikasiService {
     return (pengguna['id_pengguna'] as num).toInt();
   }
 
-  // Mengambil seluruh notifikasi Admin.
   Future<List<Map<String, dynamic>>> getDaftarNotifikasi() async {
     final idAdmin = await getIdAdmin();
-
     final data = await supabase
         .from('notifikasi')
         .select()
         .eq('id_pengguna', idAdmin)
         .order('not_waktu_dibuat', ascending: false);
-
     return List<Map<String, dynamic>>.from(data);
   }
 
-  // Menghitung notifikasi belum dibaca.
   Future<int> getJumlahBelumDibaca() async {
     final idAdmin = await getIdAdmin();
-
     final data = await supabase
         .from('notifikasi')
         .select('id_notifikasi')
         .eq('id_pengguna', idAdmin)
         .eq('baca', false);
-
     return data.length;
   }
 
-  // Menandai satu notifikasi sudah dibaca.
   Future<void> tandaiDibaca(int idNotifikasi) async {
     final idAdmin = await getIdAdmin();
 
@@ -63,7 +55,6 @@ class AdminNotifikasiService {
         .eq('baca', false);
   }
 
-  // Menandai semua notifikasi sudah dibaca.
   Future<void> tandaiSemuaDibaca() async {
     final idAdmin = await getIdAdmin();
 

@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 class TugasPetugasService {
   final SupabaseClient supabase = Supabase.instance.client;
 
-  // Mengambil identitas petugas yang sedang login.
   Future<Map<String, dynamic>> _getPetugasLogin() async {
     final user = supabase.auth.currentUser;
 
@@ -13,11 +12,7 @@ class TugasPetugasService {
       throw Exception('Petugas belum login.');
     }
 
-    final pengguna = await supabase
-        .from('pengguna')
-        .select('id_pengguna, nama_pengguna, role')
-        .eq('auth_id', user.id)
-        .maybeSingle();
+    final pengguna = await supabase.from('pengguna').select('id_pengguna, nama_pengguna, role').eq('auth_id', user.id).maybeSingle();
 
     if (pengguna == null || pengguna['role'] != 'petugas') {
       throw Exception('Akun bukan petugas.');
@@ -26,14 +21,9 @@ class TugasPetugasService {
     return Map<String, dynamic>.from(pengguna);
   }
 
-  // Mengambil seluruh tugas milik petugas login.
   Future<List<Map<String, dynamic>>> getDaftarTugas() async {
     final pengguna = await _getPetugasLogin();
-
-    final int idPetugas =
-        (pengguna['id_pengguna'] as num).toInt();
-
-    // 1. Mengambil penugasan petugas.
+    final int idPetugas = (pengguna['id_pengguna'] as num).toInt();
     final penugasan = await supabase
         .from('penugasan')
         .select(
@@ -44,13 +34,7 @@ class TugasPetugasService {
 
     if (penugasan.isEmpty) return [];
 
-    // 2. Mengambil ID laporan.
-    final idLaporan = penugasan
-        .map((item) => item['id_laporan'])
-        .toSet()
-        .toList();
-
-    // 3. Mengambil detail laporan.
+    final idLaporan = penugasan.map((item) => item['id_laporan']).toSet().toList();
     final laporan = await supabase
         .from('laporan')
         .select(
@@ -61,15 +45,7 @@ class TugasPetugasService {
 
     if (laporan.isEmpty) return [];
 
-    // 4. Mengambil ID kategori.
-    final idKategori = laporan
-        .map((item) => item['id_kategori'])
-        .where((id) => id != null)
-        .map((id) => (id as num).toInt())
-        .toSet()
-        .toList();
-
-    // 5. Mengambil nama kategori dari tabel kategori.
+    final idKategori = laporan.map((item) => item['id_kategori']).where((id) => id != null).map((id) => (id as num).toInt()).toSet().toList();
     final kategori = idKategori.isEmpty
         ? <Map<String, dynamic>>[]
         : await supabase
@@ -77,20 +53,17 @@ class TugasPetugasService {
             .select('id_kategori, nama_kategori')
             .inFilter('id_kategori', idKategori);
 
-    // 6. Membuat mapping kategori.
     final Map<int, String> dataKategori = {
       for (final item in kategori)
         (item['id_kategori'] as num).toInt():
             item['nama_kategori'].toString(),
     };
 
-    // 7. Mapping laporan berdasarkan ID.
     final Map<dynamic, Map<String, dynamic>> dataLaporan = {
       for (final item in laporan)
         item['id_laporan']: Map<String, dynamic>.from(item),
     };
 
-    // 8. Menggabungkan seluruh data.
     final List<Map<String, dynamic>> hasil = [];
 
     for (final item in penugasan) {
@@ -100,29 +73,18 @@ class TugasPetugasService {
 
       final id = laporanItem['id_laporan'];
       final waktu = laporanItem['lpr_waktu_dibuat'];
-
-      final idKategoriLaporan =
-          laporanItem['id_kategori'] == null
-              ? null
-              : (laporanItem['id_kategori'] as num).toInt();
-
-      final namaKategori = idKategoriLaporan == null
-          ? '-'
-          : dataKategori[idKategoriLaporan] ?? '-';
+      final idKategoriLaporan =laporanItem['id_kategori'] == null ? null : (laporanItem['id_kategori'] as num).toInt();
+      final namaKategori = idKategoriLaporan == null ? '-' : dataKategori[idKategoriLaporan] ?? '-';
 
       hasil.add({
         'id_penugasan': item['id_penugasan'],
         'id_laporan': id,
         'id_petugas': item['id_petugas'],
         'waktu_penugasan': item['waktu_penugasan'],
-
         'id': '#CR-$id',
         'judul': laporanItem['judul'] ?? 'Tanpa judul',
         'lokasi': laporanItem['lokasi'] ?? '-',
-
-        // Nama kategori, bukan ID kategori.
         'kategori': namaKategori,
-
         'deskripsi': laporanItem['lpr_deskripsi'] ?? '-',
         'status': laporanItem['status'] ?? 'Diajukan',
         'prioritas': 'Normal',
@@ -131,11 +93,9 @@ class TugasPetugasService {
         'lokasiKampus': 'Kampus III',
       });
     }
-
     return hasil;
   }
 
-  // Format tanggal laporan.
   String _formatTanggal(dynamic waktu) {
     if (waktu == null) return '-';
 
@@ -152,44 +112,23 @@ class TugasPetugasService {
     return '${tanggal.day} ${bulan[tanggal.month - 1]} ${tanggal.year}';
   }
 
-
-  // Mengubah status laporan oleh petugas yang ditugaskan.
   Future<void> ubahStatusLaporan({
     required int idLaporan,
     required String statusBaru,
   }) async {
     final pengguna = await _getPetugasLogin();
 
-    final int idPetugas =
-        (pengguna['id_pengguna'] as num).toInt();
+    final int idPetugas = (pengguna['id_pengguna'] as num).toInt();
 
-    // Memastikan laporan memang ditugaskan kepada petugas ini.
-    final penugasan = await supabase
-        .from('penugasan')
-        .select('id_penugasan')
-        .eq('id_laporan', idLaporan)
-        .eq('id_petugas', idPetugas)
-        .maybeSingle();
+    final penugasan = await supabase.from('penugasan').select('id_penugasan').eq('id_laporan', idLaporan).eq('id_petugas', idPetugas).maybeSingle();
 
     if (penugasan == null) {
       throw Exception('Laporan bukan tugas petugas ini.');
     }
 
-    // Mengambil status laporan saat ini.
-    final laporan = await supabase
-        .from('laporan')
-        .select('status')
-        .eq('id_laporan', idLaporan)
-        .single();
-
+    final laporan = await supabase.from('laporan').select('status').eq('id_laporan', idLaporan).single();
     final String statusLama = laporan['status'];
-
-    // Memastikan urutan perubahan status.
-    final bool valid =
-        (statusLama == 'Diverifikasi' &&
-            statusBaru == 'Diproses') ||
-        (statusLama == 'Diproses' &&
-            statusBaru == 'Selesai');
+    final bool valid = (statusLama == 'Diverifikasi' && statusBaru == 'Diproses') || (statusLama == 'Diproses' && statusBaru == 'Selesai');
 
     if (!valid) {
       throw Exception(
@@ -197,33 +136,23 @@ class TugasPetugasService {
       );
     }
 
-        
     final sekarang = DateTime.now().toUtc().toIso8601String();
-
     final Map<String, dynamic> perubahan = {
       'status': statusBaru,
       'lpr_waktu_diperbarui': sekarang,
     };
 
-    // Catat waktu ketika petugas mulai bekerja.
     if (statusBaru == 'Diproses') {
       perubahan['lpr_waktu_mulai_diproses'] = sekarang;
     }
 
-    final hasil = await supabase
-        .from('laporan')
-        .update(perubahan)
-        .eq('id_laporan', idLaporan)
-        .eq('status', statusLama)
-        .select('id_laporan, status')
-        .maybeSingle();
+    final hasil = await supabase.from('laporan').update(perubahan).eq('id_laporan', idLaporan).eq('status', statusLama).select('id_laporan, status').maybeSingle();
 
     if (hasil == null) {
       throw Exception(
         'Status gagal diperbarui. Muat ulang laporan.',
       );
     }
-
   }
 
   Future<void> selesaikanLaporan({
@@ -233,41 +162,23 @@ class TugasPetugasService {
     String ekstensi = 'jpg',
   }) async {
     final pengguna = await _getPetugasLogin();
-
-    final int idPetugas =
-        (pengguna['id_pengguna'] as num).toInt();
-
-    // Pastikan laporan memang ditugaskan kepada petugas.
-    final penugasan = await supabase
-        .from('penugasan')
-        .select('id_penugasan')
-        .eq('id_laporan', idLaporan)
-        .eq('id_petugas', idPetugas)
-        .maybeSingle();
+    final int idPetugas = (pengguna['id_pengguna'] as num).toInt();
+    final penugasan = await supabase.from('penugasan').select('id_penugasan').eq('id_laporan', idLaporan).eq('id_petugas', idPetugas).maybeSingle();
 
     if (penugasan == null) {
       throw Exception('Laporan bukan tugas petugas ini.');
     }
 
-    // Pastikan status laporan sedang Diproses.
-    final laporan = await supabase
-        .from('laporan')
-        .select('status')
-        .eq('id_laporan', idLaporan)
-        .single();
+    final laporan = await supabase.from('laporan').select('status').eq('id_laporan', idLaporan).single();
 
     if (laporan['status'] != 'Diproses') {
       throw Exception('Laporan belum dalam status Diproses.');
     }
 
     final sekarang = DateTime.now().toUtc();
-    final namaEkstensi =
-        ekstensi.toLowerCase() == 'png' ? 'png' : 'jpg';
+    final namaEkstensi = ekstensi.toLowerCase() == 'png' ? 'png' : 'jpg';
+    final pathFoto = 'laporan_$idLaporan/hasil_${sekarang.microsecondsSinceEpoch}.$namaEkstensi';
 
-    final pathFoto =
-        'laporan_$idLaporan/hasil_${sekarang.microsecondsSinceEpoch}.$namaEkstensi';
-
-    // 1. Upload foto ke Storage.
     await supabase.storage
         .from('foto-laporan')
         .uploadBinary(
@@ -281,14 +192,12 @@ class TugasPetugasService {
           ),
         );
 
-    // 2. Simpan informasi foto ke tabel foto.
     await supabase.from('foto').insert({
       'id_laporan': idLaporan,
       'path_foto': pathFoto,
       'jenis_foto': 'sesudah',
     });
 
-    // 3. Simpan catatan dan ubah status laporan.
     final hasil = await supabase
         .from('laporan')
         .update({
@@ -308,15 +217,10 @@ class TugasPetugasService {
     }
   }
 
-
-  // Mengambil riwayat tugas petugas login.
   Future<List<Map<String, dynamic>>> getRiwayatTugas() async {
     final pengguna = await _getPetugasLogin();
+    final int idPetugas = (pengguna['id_pengguna'] as num).toInt();
 
-    final int idPetugas =
-        (pengguna['id_pengguna'] as num).toInt();
-
-    // Ambil penugasan petugas.
     final penugasan = await supabase
         .from('penugasan')
         .select('id_penugasan, id_laporan, waktu_penugasan')
@@ -325,12 +229,7 @@ class TugasPetugasService {
 
     if (penugasan.isEmpty) return [];
 
-    final idLaporan = penugasan
-        .map((item) => item['id_laporan'])
-        .toSet()
-        .toList();
-
-    // Ambil data laporan beserta hasil penyelesaian.
+    final idLaporan = penugasan.map((item) => item['id_laporan']).toSet().toList();
     final laporan = await supabase
         .from('laporan')
         .select(
@@ -354,7 +253,6 @@ class TugasPetugasService {
 
       final status = laporanItem['status']?.toString() ?? '';
 
-      // Riwayat hanya berisi tugas Diproses dan Selesai.
       if (status != 'Selesai' && status != 'Diproses') {
         continue;
       }
@@ -378,11 +276,9 @@ class TugasPetugasService {
         'petugas': pengguna['nama_pengguna'] ?? 'Petugas',
       });
     }
-
     return hasil;
   }
 
-  // Format tanggal dan waktu.
   String _formatTanggalWaktu(dynamic waktu) {
     if (waktu == null) return '-';
 
@@ -405,7 +301,6 @@ class TugasPetugasService {
         '${lokal.year}, $jam:$menit';
   }
 
-
   Future<Map<String, dynamic>> getDetailRiwayat(
     int idLaporan,
   ) async {
@@ -414,19 +309,12 @@ class TugasPetugasService {
     final int idPetugas =
         (pengguna['id_pengguna'] as num).toInt();
 
-    // Pastikan laporan merupakan tugas petugas login.
-    final penugasan = await supabase
-        .from('penugasan')
-        .select('id_penugasan, id_petugas, waktu_penugasan')
-        .eq('id_laporan', idLaporan)
-        .eq('id_petugas', idPetugas)
-        .maybeSingle();
+    final penugasan = await supabase.from('penugasan').select('id_penugasan, id_petugas, waktu_penugasan').eq('id_laporan', idLaporan).eq('id_petugas', idPetugas).maybeSingle();
 
     if (penugasan == null) {
       throw Exception('Laporan bukan tugas petugas ini.');
     }
 
-    // Ambil informasi laporan.
     final laporan = await supabase
         .from('laporan')
         .select(
@@ -439,28 +327,16 @@ class TugasPetugasService {
         )
         .eq('id_laporan', idLaporan)
         .single();
-    
-    // Mengambil nama kategori berdasarkan ID kategori.
+
     String namaKategori = '-';
 
     if (laporan['id_kategori'] != null) {
-      final kategori = await supabase
-          .from('kategori')
-          .select('nama_kategori')
-          .eq('id_kategori', laporan['id_kategori'])
-          .maybeSingle();
+      final kategori = await supabase.from('kategori').select('nama_kategori').eq('id_kategori', laporan['id_kategori']).maybeSingle();
 
-      namaKategori =
-          kategori?['nama_kategori']?.toString() ?? '-';
+      namaKategori = kategori?['nama_kategori']?.toString() ?? '-';
     }
 
-    // Ambil identitas pelapor.
-    final pelapor = await supabase
-        .from('pengguna')
-        .select('id_pengguna, nama_pengguna')
-        .eq('id_pengguna', laporan['id_pengguna'])
-        .maybeSingle();
-
+    final pelapor = await supabase.from('pengguna').select('id_pengguna, nama_pengguna').eq('id_pengguna', laporan['id_pengguna']).maybeSingle();
 
     if (pelapor == null) {
       throw Exception(
@@ -468,7 +344,6 @@ class TugasPetugasService {
       );
     }
 
-    // Ambil foto laporan.
     final daftarFoto = await supabase
         .from('foto')
         .select(
@@ -482,7 +357,6 @@ class TugasPetugasService {
     dynamic waktuFotoSebelum;
     dynamic waktuFotoSesudah;
 
-    
     for (final foto in daftarFoto) {
       final String path = foto['path_foto'].toString();
       final jenis = foto['jenis_foto']?.toString();
@@ -505,40 +379,23 @@ class TugasPetugasService {
         );
       }
     }
-
-        
+    
     return {
       'id_laporan': idLaporan,
       'kode': '#CR-$idLaporan',
-
       'judul': laporan['judul'] ?? 'Tanpa judul',
       'lokasi': laporan['lokasi'] ?? '-',
       'kategori': namaKategori,
       'deskripsi': laporan['lpr_deskripsi'] ?? '-',
-
-      // Status aktual dari database.
       'status': laporan['status'] ?? '-',
-
-      // Identitas pelapor.
       'pelapor': pelapor?['nama_pengguna'] ?? 'Tidak diketahui',
-
-      // Identitas petugas.
       'petugas': pengguna['nama_pengguna'] ?? 'Petugas',
-
-      // Waktu setiap tahapan.
       'waktu_dibuat': laporan['lpr_waktu_dibuat'],
       'waktu_verifikasi': laporan['lpr_waktu_diverifikasi'],
-      'waktu_mulai_diproses':
-          laporan['lpr_waktu_mulai_diproses'],
+      'waktu_mulai_diproses':laporan['lpr_waktu_mulai_diproses'],
       'waktu_selesai': laporan['lpr_waktu_selesai'],
-
-      // Waktu penugasan.
       'waktu_penugasan': penugasan['waktu_penugasan'],
-
-      // Catatan teknis.
       'catatan': laporan['lpr_catatan_penanganan'] ?? '',
-
-      // Foto dokumentasi.
       'foto_sebelum': fotoSebelum,
       'foto_sesudah': fotoSesudah,
       'waktu_foto_sebelum': waktuFotoSebelum,

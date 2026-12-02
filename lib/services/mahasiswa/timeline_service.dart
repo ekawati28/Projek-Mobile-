@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class TimelineService {
@@ -24,7 +23,6 @@ class TimelineService {
     return data;
   }
 
-  
   Future<List<Map<String, dynamic>>> getRiwayatLaporan(
     int idLaporan,
   ) async {
@@ -43,5 +41,4 @@ class TimelineService {
 
     return List<Map<String, dynamic>>.from(data);
   }
-
 }

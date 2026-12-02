@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 class DashboardPetugasService {
   final SupabaseClient supabase = Supabase.instance.client;
 
-  // Mengambil identitas petugas yang sedang login.
   Future<Map<String, dynamic>> _getPetugasLogin() async {
     final user = supabase.auth.currentUser;
 
@@ -17,11 +16,7 @@ class DashboardPetugasService {
       throw Exception('Petugas belum login.');
     }
 
-    final pengguna = await supabase
-        .from('pengguna')
-        .select('id_pengguna, auth_id, nama_pengguna, email, role')
-        .eq('auth_id', user.id)
-        .maybeSingle();
+    final pengguna = await supabase.from('pengguna').select('id_pengguna, auth_id, nama_pengguna, email, role').eq('auth_id', user.id).maybeSingle();
 
     if (pengguna == null || pengguna['role'] != 'petugas') {
       throw Exception('Akun bukan petugas.');
@@ -30,37 +25,15 @@ class DashboardPetugasService {
     return Map<String, dynamic>.from(pengguna);
   }
 
-  // Mengambil seluruh data dashboard petugas.
   Future<Map<String, dynamic>> getDashboardPetugas() async {
-    // 1. Identitas petugas.
     final pengguna = await _getPetugasLogin();
-
-    final int idPetugas =
-        (pengguna['id_pengguna'] as num).toInt();
-
-    // 2. Mengambil profil petugas.
-    final detail = await supabase
-        .from('detail_petugas')
-        .select('jabatan, keahlian, no_telepon')
-        .eq('id_pengguna', idPetugas)
-        .maybeSingle();
-
-    // 3. Mengambil penugasan milik petugas login.
-    final penugasan = await supabase
-        .from('penugasan')
-        .select('id_penugasan, id_laporan, waktu_penugasan')
-        .eq('id_petugas', idPetugas)
-        .order('waktu_penugasan', ascending: false);
-
-    // 4. Mengambil detail laporan yang ditugaskan.
+    final int idPetugas = (pengguna['id_pengguna'] as num).toInt();
+    final detail = await supabase.from('detail_petugas').select('jabatan, keahlian, no_telepon').eq('id_pengguna', idPetugas).maybeSingle();
+    final penugasan = await supabase.from('penugasan').select('id_penugasan, id_laporan, waktu_penugasan').eq('id_petugas', idPetugas).order('waktu_penugasan', ascending: false);
     final List<Map<String, dynamic>> daftarTugas = [];
 
     if (penugasan.isNotEmpty) {
-      final idLaporan = penugasan
-          .map((item) => item['id_laporan'])
-          .toSet()
-          .toList();
-
+      final idLaporan = penugasan.map((item) => item['id_laporan']).toSet().toList();
       final laporan = await supabase
         .from('laporan')
         .select(
@@ -68,8 +41,7 @@ class DashboardPetugasService {
           'lpr_deskripsi, status, lpr_waktu_dibuat',
         )
         .inFilter('id_laporan', idLaporan);
-      
-      // Mengambil nama kategori dari tabel kategori.
+
       final idKategori = laporan
           .map((item) => item['id_kategori'])
           .where((id) => id != null)
@@ -84,7 +56,6 @@ class DashboardPetugasService {
               .select('id_kategori, nama_kategori')
               .inFilter('id_kategori', idKategori);
 
-      // Mapping ID kategori dengan nama kategori.
       final Map<int, String> dataKategori = {
         for (final item in kategori)
           (item['id_kategori'] as num).toInt():
@@ -119,7 +90,6 @@ class DashboardPetugasService {
       }
     }
 
-    // 5. Menghitung jumlah tugas berdasarkan status.
     int tugasBaru = 0;
     int tugasDiproses = 0;
     int tugasSelesai = 0;
@@ -138,7 +108,6 @@ class DashboardPetugasService {
       }
     }
 
-    // 6. Mengambil tugas aktif untuk dashboard.
     final tugasAktif = daftarTugas.where((tugas) {
       final status = tugas['status']?.toString();
 

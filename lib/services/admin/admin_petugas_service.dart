@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AdminPetugasService {
@@ -25,7 +24,6 @@ class AdminPetugasService {
   Future<List<Map<String, dynamic>>> getDaftarPetugas() async {
     await _pastikanAdmin();
 
-    // Mengambil akun petugas.
     final data = await supabase
         .from('pengguna')
         .select(
@@ -36,11 +34,8 @@ class AdminPetugasService {
 
     if (data.isEmpty) return [];
 
-    final idPetugas = data
-        .map((item) => item['id_pengguna'])
-        .toList();
+    final idPetugas = data.map((item) => item['id_pengguna']).toList();
 
-    // Mengambil detail profil petugas.
     final detail = await supabase
         .from('detail_petugas')
         .select(
@@ -54,7 +49,6 @@ class AdminPetugasService {
             Map<String, dynamic>.from(item),
     };
 
-    // Mengambil penugasan.
     final penugasan = await supabase
         .from('penugasan')
         .select('id_penugasan, id_petugas')
@@ -65,11 +59,9 @@ class AdminPetugasService {
     for (final item in penugasan) {
       final id = item['id_petugas'];
 
-      jumlahPenugasan[id] =
-          (jumlahPenugasan[id] ?? 0) + 1;
+      jumlahPenugasan[id] = (jumlahPenugasan[id] ?? 0) + 1;
     }
 
-    // Menggabungkan seluruh data.
     return data.map((item) {
       final id = item['id_pengguna'];
       final profil = detailPetugas[id];
@@ -77,25 +69,17 @@ class AdminPetugasService {
       return {
         'id_pengguna': id,
         'auth_id': item['auth_id'],
-        'nama_pengguna':
-            item['nama_pengguna']?.toString() ?? 'Tanpa nama',
+        'nama_pengguna': item['nama_pengguna']?.toString() ?? 'Tanpa nama',
         'email': item['email']?.toString() ?? '-',
         'role': item['role']?.toString() ?? 'petugas',
-
-        'jabatan':
-            profil?['jabatan']?.toString() ?? 'Belum diisi',
-        'keahlian':
-            profil?['keahlian']?.toString() ?? 'Belum diisi',
-        'no_telepon':
-            profil?['no_telepon']?.toString() ?? 'Belum diisi',
-
+        'jabatan': profil?['jabatan']?.toString() ?? 'Belum diisi',
+        'keahlian': profil?['keahlian']?.toString() ?? 'Belum diisi',
+        'no_telepon': profil?['no_telepon']?.toString() ?? 'Belum diisi',
         'jumlah_penugasan': jumlahPenugasan[id] ?? 0,
       };
     }).toList();
   }
 
-  
-  // Membuat akun petugas melalui Edge Function.
   Future<Map<String, dynamic>> tambahPetugas({
     required String nama,
     required String email,
@@ -104,7 +88,6 @@ class AdminPetugasService {
     required String keahlian,
     required String noTelepon,
   }) async {
-    // Mengambil sesi Admin yang sedang login.
     final session = supabase.auth.currentSession;
 
     if (session == null) {
@@ -155,8 +138,6 @@ class AdminPetugasService {
     }
   }
 
-
-  // Mengambil petugas yang sudah ditugaskan pada laporan.
   Future<Map<String, dynamic>?> getPetugasDitugaskan(
     int idLaporan,
   ) async {
@@ -171,8 +152,7 @@ class AdminPetugasService {
 
     if (penugasan.isEmpty) return null;
 
-    final idPetugas =
-        (penugasan.first['id_petugas'] as num).toInt();
+    final idPetugas = (penugasan.first['id_petugas'] as num).toInt();
 
     final pengguna = await supabase
         .from('pengguna')
@@ -196,15 +176,12 @@ class AdminPetugasService {
     };
   }
 
-  // Menyimpan atau memperbarui petugas yang ditugaskan.
-  // Tidak mengubah status laporan.
   Future<void> tugaskanPetugas({
     required int idLaporan,
     required int idPetugas,
   }) async {
     await _pastikanAdmin();
 
-    // Pastikan laporan sudah diverifikasi.
     final laporan = await supabase
         .from('laporan')
         .select('status')
@@ -217,7 +194,6 @@ class AdminPetugasService {
       );
     }
 
-    // Pastikan akun yang dipilih benar-benar petugas.
     final petugas = await supabase
         .from('pengguna')
         .select('id_pengguna, role')
@@ -228,7 +204,6 @@ class AdminPetugasService {
       throw Exception('Akun yang dipilih bukan petugas.');
     }
 
-    // Periksa apakah laporan sudah memiliki penugasan.
     final penugasanLama = await supabase
         .from('penugasan')
         .select('id_penugasan')
@@ -237,7 +212,6 @@ class AdminPetugasService {
         .limit(1);
 
     if (penugasanLama.isNotEmpty) {
-      // Perbarui petugas jika sudah pernah ditugaskan.
       await supabase
           .from('penugasan')
           .update({
@@ -250,13 +224,10 @@ class AdminPetugasService {
             penugasanLama.first['id_penugasan'],
           );
     } else {
-      // Buat penugasan baru.
       await supabase.from('penugasan').insert({
         'id_laporan': idLaporan,
         'id_petugas': idPetugas,
       });
     }
   }
-
-
 }

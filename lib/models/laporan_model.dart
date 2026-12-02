@@ -1,4 +1,3 @@
-
 class LaporanModel {
   final int idLaporan;
   final String lokasi;
@@ -6,8 +5,6 @@ class LaporanModel {
   final String status;
   final DateTime waktuDibuat;
   final String namaPelapor;
-
-  // Data penyelesaian teknis dari Petugas.
   final String? catatanPenanganan;
   final DateTime? waktuSelesai;
 
@@ -33,17 +30,14 @@ class LaporanModel {
         json['lpr_waktu_dibuat'].toString(),
       ),
 
-      namaPelapor:
-          json['pengguna']?['nama_pengguna'] ?? 'Tidak diketahui',
+      namaPelapor: json['pengguna']?['nama_pengguna'] ?? 'Tidak diketahui',
 
-      catatanPenanganan:
-          json['lpr_catatan_penanganan']?.toString(),
+      catatanPenanganan: json['lpr_catatan_penanganan']?.toString(),
 
-      waktuSelesai: json['lpr_waktu_selesai'] != null
-          ? DateTime.tryParse(
-              json['lpr_waktu_selesai'].toString(),
-            )
-          : null,
+      waktuSelesai: json['lpr_waktu_selesai'] != null ? DateTime.tryParse(
+            json['lpr_waktu_selesai'].toString(),
+          )
+        : null,
     );
   }
 }

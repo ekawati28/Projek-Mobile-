@@ -1,4 +1,3 @@
-
 import '../models/laporan_item_model.dart';
 import '../models/laporan_model.dart';
 import '../services/mahasiswa/riwayat_service.dart';
@@ -25,16 +24,10 @@ class RiwayatController {
       ];
 
       final dataKategori = json['kategori'];
-      final namaKategori = dataKategori is Map
-          ? dataKategori['nama_kategori']?.toString() ?? '-'
-          : '-';
-
+      final namaKategori = dataKategori is Map ? dataKategori['nama_kategori']?.toString() ?? '-' : '-';
       final judul = json['judul']?.toString().trim() ?? '';
-      final deskripsi =
-          json['lpr_deskripsi']?.toString() ?? '-';
-
+      final deskripsi = json['lpr_deskripsi']?.toString() ?? '-';
       final idLaporan = json['id_laporan'] as int;
-
       final laporanModel = LaporanModel.fromJson(json);
 
       return LaporanItem(
@@ -42,13 +35,8 @@ class RiwayatController {
         id: '#CR-$idLaporan',
         title: judul.isNotEmpty ? judul : deskripsi,
         category: namaKategori,
-        status: json['status']?.toString() ?? 'Diajukan',
-        dayName: tanggal != null
-            ? namaHari[tanggal.weekday - 1]
-            : '-',
-        dateOnly: tanggal != null
-            ? '${tanggal.day} ${namaBulan[tanggal.month - 1]} ${tanggal.year}'
-            : '-',
+        status: json['status']?.toString() ?? 'Diajukan', dayName: tanggal != null ? namaHari[tanggal.weekday - 1] : '-',
+        dateOnly: tanggal != null ? '${tanggal.day} ${namaBulan[tanggal.month - 1]} ${tanggal.year}' : '-', 
         laporan: laporanModel,
       );
     }).toList();
@@ -62,8 +50,7 @@ class RiwayatController {
     final keyword = pencarian.trim().toLowerCase();
 
     return laporan.where((item) {
-      final cocokStatus =
-          status == 'Semua' || item.status == status;
+      final cocokStatus = status == 'Semua' || item.status == status;
 
       final cocokPencarian =
           item.title.toLowerCase().contains(keyword) ||
@@ -74,10 +61,7 @@ class RiwayatController {
     }).toList();
   }
 
-  int hitungStatus(
-    List<LaporanItem> laporan,
-    String status,
-  ) {
+  int hitungStatus(List<LaporanItem> laporan, String status) {
     if (status == 'Semua') {
       return laporan.length;
     }

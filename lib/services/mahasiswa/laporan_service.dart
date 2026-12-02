@@ -1,8 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-
 class LaporanService {
-
   final SupabaseClient supabase = Supabase.instance.client;
 
   Future<int> getIdKategori(String namaKategori) async {
@@ -38,44 +36,22 @@ class LaporanService {
             )
             .single();
 
-    final laporan =
-    await supabase
-        .from('laporan')
-        .insert({
-
-          'id_pengguna':
-              pengguna['id_pengguna'],
-
+    final laporan = await supabase.from('laporan').insert({
+          'id_pengguna': pengguna['id_pengguna'],
           'judul': judul,
-
-          'id_kategori':
-              idKategori,
-
-          'lokasi':
-              lokasi,
-
-          'lpr_deskripsi':
-              deskripsi,
-
+          'id_kategori': idKategori,
+          'lokasi': lokasi,
+          'lpr_deskripsi': deskripsi,
         })
         .select('id_laporan').single();
-
         return laporan['id_laporan'];
   }
 
-  // Mengambil detail laporan berdasarkan ID laporan.
   Future<Map<String, dynamic>> getDetailLaporan(
     int idLaporan,
   ) async {
-    final data = await supabase
-        .from('laporan')
-        .select()
-        .eq('id_laporan', idLaporan)
-        .single();
-
+    final data = await supabase.from('laporan').select().eq('id_laporan', idLaporan).single();
     final detail = Map<String, dynamic>.from(data);
-
-    // Mengambil nama kategori jika kolomnya tersedia.
     final idKategori = detail['id_kategori'];
 
     try {
@@ -90,11 +66,8 @@ class LaporanService {
             kategori?['nama_kategori'];
       }
     } catch (_) {
-      // Detail laporan tetap dapat ditampilkan
-      // jika informasi kategori gagal diambil.
     }
 
-    // Mengambil nama pelapor.
     final idPengguna = detail['id_pengguna'];
 
     try {
@@ -109,9 +82,7 @@ class LaporanService {
             pengguna?['nama_pengguna'];
       }
     } catch (_) {
-      // Nama pelapor akan menggunakan teks cadangan.
     }
-
     return detail;
   }
   
@@ -136,20 +107,13 @@ class LaporanService {
     }
 
     final penugasan = Map<String, dynamic>.from(data);
+    final petugas = await supabase.from('pengguna').select('nama_pengguna').eq('id_pengguna', penugasan['id_petugas']).maybeSingle();
 
-    final petugas = await supabase
-        .from('pengguna')
-        .select('nama_pengguna')
-        .eq('id_pengguna', penugasan['id_petugas'])
-        .maybeSingle();
-
-    penugasan['nama_petugas'] =
-        petugas?['nama_pengguna'] ?? 'Petugas';
+    penugasan['nama_petugas'] =petugas?['nama_pengguna'] ?? 'Petugas';
 
     return penugasan;
   } 
 
-  // Mengambil catatan penyelesaian teknis dari Petugas.
   Future<Map<String, dynamic>?> getCatatanPenanganan(
     int idLaporan,
   ) async {
@@ -167,5 +131,4 @@ class LaporanService {
 
     return Map<String, dynamic>.from(data);
   }
-
 }

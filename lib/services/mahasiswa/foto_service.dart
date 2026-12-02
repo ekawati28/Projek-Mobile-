@@ -1,11 +1,9 @@
-
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class FotoService {
   final SupabaseClient supabase = Supabase.instance.client;
 
-  // Upload foto laporan mahasiswa.
   Future<String> uploadFoto({
     required Uint8List file,
     required int idLaporan,
@@ -20,7 +18,6 @@ class FotoService {
     return path;
   }
 
-  // Menyimpan foto mahasiswa sebagai foto SEBELUM.
   Future<void> simpanFotoDatabase({
     required int idLaporan,
     required String pathFoto,
@@ -38,7 +35,6 @@ class FotoService {
         .getPublicUrl(pathFoto);
   }
 
-  // Mengambil semua foto sebelum dan sesudah perbaikan.
   Future<List<Map<String, dynamic>>> getFotoUrlByLaporan(
     int idLaporan,
   ) async {
@@ -59,10 +55,7 @@ class FotoService {
         continue;
       }
 
-      final signedUrl = await supabase.storage
-          .from('foto-laporan')
-          .createSignedUrl(pathFoto, 3600);
-
+      final signedUrl = await supabase.storage.from('foto-laporan').createSignedUrl(pathFoto, 3600);
       final jenis = item['jenis_foto']?.toString().toLowerCase();
 
       hasil.add({
@@ -74,7 +67,6 @@ class FotoService {
         'url_foto': signedUrl,
       });
     }
-
     return hasil;
   }
 }

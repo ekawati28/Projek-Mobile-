@@ -1,9 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import '../services/auth_service.dart';
 
 class AuthController {
-
   final AuthService authService = AuthService();
 
   Future<AuthResponse> register({
@@ -17,19 +15,16 @@ class AuthController {
       email: email,
       password: password,
     );
-
   }
 
   Future<AuthResponse> login({
     required String email,
     required String password,
   }) async {
-
     return await authService.login(
       email: email,
       password: password,
     );
-
   }
 
   Future<void> logout() async {
